@@ -1,0 +1,15 @@
+name: Another reader
+description: Tell whether a reader works, or ask for an app for it
+labels: [reader]
+body:
+  - type: input
+    id: model
+    attributes: {label: Reader and its firmware}
+    validations: {required: true}
+  - type: dropdown
+    id: state
+    attributes: {label: How does it go, options: [It works, Its browser shows the page with faults, Its browser does not show the page, It has no browser, The PocketBook app does not start]}
+    validations: {required: true}
+  - type: textarea
+    id: more
+    attributes: {label: Anything else, description: Size of the screen in pixels and inches if you know it}

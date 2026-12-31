@@ -1,0 +1,8 @@
+__pycache__/
+.DS_Store
+# The libraries of the reader belong to PocketBook; build.sh downloads them
+reader/pocketbook/.sdk/
+reader/pocketbook/dist/
+# Settings of a reader hold its key
+stillpanel.cfg
+*.zip

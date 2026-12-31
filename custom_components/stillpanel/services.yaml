@@ -1,0 +1,38 @@
+show:
+  fields:
+    reader:
+      selector:
+        device:
+          integration: stillpanel
+    page:
+      example: weather
+      selector:
+        text:
+    window:
+      example: door
+      selector:
+        text:
+    vars:
+      example: '{"room": "kitchen"}'
+      selector:
+        object:
+    say:
+      example: The washing machine is done
+      selector:
+        text:
+    back:
+      selector:
+        boolean:
+    close:
+      selector:
+        boolean:
+    remember:
+      selector:
+        object:
+    seconds:
+      default: 8
+      selector:
+        number:
+          min: 1
+          max: 86400
+          unit_of_measurement: s

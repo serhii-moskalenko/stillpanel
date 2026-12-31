@@ -1,0 +1,23 @@
+name: Something does not work
+description: A fault in the editor or on a reader
+labels: [fault]
+body:
+  - type: textarea
+    id: what
+    attributes: {label: What happens, description: And what should happen instead. A photo of the reader helps.}
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes: {label: How to see it again, placeholder: "1. …"}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: Version of Stillpanel and of Home Assistant, placeholder: "0.1.0, 2026.12.4"}
+    validations: {required: true}
+  - type: input
+    id: reader
+    attributes: {label: Reader and its firmware, placeholder: "PocketBook 623, 4.4.614"}
+    validations: {required: true}
+  - type: textarea
+    id: log
+    attributes: {label: Log, description: "From Home Assistant, or log.dat of the PocketBook app. Never post stillpanel.cfg: it holds the key of your reader.", render: text}

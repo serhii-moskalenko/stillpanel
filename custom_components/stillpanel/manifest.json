@@ -1,0 +1,15 @@
+{
+  "domain": "stillpanel",
+  "name": "Stillpanel",
+  "after_dependencies": ["calendar", "cloud", "recorder", "todo", "weather"],
+  "codeowners": ["@serhii-moskalenko"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/serhii-moskalenko/stillpanel",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/serhii-moskalenko/stillpanel/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

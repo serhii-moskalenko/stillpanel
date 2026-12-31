@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Stillpanel</title>
+<style>
+html,body{margin:0;height:100%;background:#fff;color:#000;overflow:hidden;font-family:Arial,sans-serif;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-ms-touch-action:none;touch-action:none}
+canvas{display:block;position:absolute;left:0;top:0}
+#words{position:absolute;left:8%;right:8%;top:22%;text-align:center;font-size:20px;line-height:1.4}
+#words b{display:block;font-size:26px;margin-bottom:12px}#words i{display:block;font-style:normal;font-weight:bold;font-size:64px;letter-spacing:6px;margin:24px 0}
+#line{position:absolute;left:0;right:0;bottom:0;background:#000;color:#fff;padding:8px 12px;font-size:16px;display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="words"></div><div id="line"></div>
+<script>
+/* The page of a reader that has only a browser. Old browsers too: no modern JavaScript here. PROTOCOL.md explains the questions. */
+(function () {
+  "use strict";
+  var APP = "web 1", KEEP = "stillpanel-reader";
+  var canvas = document.getElementById("c"), words = document.getElementById("words"), line = document.getElementById("line");
+  var pen = canvas.getContext("2d"), truth = document.createElement("canvas"), tpen = truth.getContext("2d");
+  var me = {}, have = 0, areas = [], wait = null, touches = [], fails = 0, since = "", scale = 1, sized = "", timer = 0, painting = 0;
+
+  try { me = JSON.parse(localStorage.getItem(KEEP) || "{}") || {}; } catch (e) { me = {}; }
+  function keep() { try { localStorage.setItem(KEEP, JSON.stringify(me)); } catch (e) { /* without a store the reader pairs again after a restart */ } }
+
+  function model() {
+    var a = navigator.userAgent, m;
+    if (/Kindle|Silk/i.test(a)) return "Kindle browser";
+    if (/Kobo/i.test(a)) return "Kobo browser";
+    m = /Android[^;]*;\s*(?:[a-z]{2}-[a-z]{2};\s*)?([^;)]+?)(?:\s+Build|\))/i.exec(a);
+    if (m && m[1].length > 1) return m[1];
+    if (/iPad/.test(a)) return "iPad";
+    return "Browser";
+  }
+  function screenSize() {
+    var ratio = window.devicePixelRatio || 1, w = Math.round(window.innerWidth * ratio), h = Math.round(window.innerHeight * ratio);
+    return { width: w, height: h, dpi: Math.round(160 * ratio) };
+  }
+
+  function say(title, text, code) {
+    words.innerHTML = "";
+    canvas.style.display = title ? "none" : "block";
+    if (!title) return;
+    var b = document.createElement("b"), p = document.createElement("div"), i;
+    b.appendChild(document.createTextNode(title));
+    words.appendChild(b);
+    if (code) { i = document.createElement("i"); i.appendChild(document.createTextNode(code.slice(0, 3) + " " + code.slice(3))); words.appendChild(i); }
+    p.appendChild(document.createTextNode(text));
+    words.appendChild(p);
+  }
+  function clock() { var d = new Date(); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  function offline(on) {
+    if (on && !since) since = clock();
+    if (!on) since = "";
+    line.style.display = on ? "block" : "none";
+    line.innerHTML = "";
+    if (on) line.appendChild(document.createTextNode("No answer from Home Assistant since " + since + ". What you see is from then."));
+  }
+
+  function ask(path, data, done) {
+    var x = new XMLHttpRequest(), over = false, t;
+    function end(status, answer) { if (over) return; over = true; clearTimeout(t); if (wait === x) wait = null; done(status, answer); }
+    x.open("POST", "/api/stillpanel/" + path, true);
+    x.setRequestHeader("Content-Type", "application/json");
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4 || over) return;
+      var answer = null;
+      if (x.status === 200) { try { answer = JSON.parse(x.responseText); } catch (e) { end(0); return; } }
+      end(x.status, answer);
+    };
+    t = setTimeout(function () { try { x.abort(); } catch (e) { /* gone already */ } end(0); }, 40000);
+    x.send(JSON.stringify(data));
+    x.leave = function () { over = true; clearTimeout(t); try { x.abort(); } catch (e) { /* gone already */ } };
+    return x;
+  }
+  function later(run, ms) { clearTimeout(timer); timer = setTimeout(run, ms); }
+
+  /* ---- connecting */
+  function hello() {
+    var data = screenSize();
+    data.kind = "browser"; data.model = model(); data.app = APP;
+    if (me.key) data.key = me.key;
+    ask("hello", data, function (status, answer) {
+      if (status === 200 && answer.panel) { me.panel = answer.panel; keep(); have = 0; say("Connected", "One moment…"); page(); return; }
+      if (status === 200) {
+        if (answer.key) { me.key = answer.key; keep(); }
+        say(me.gone ? "This panel was removed in Home Assistant" : "Connect this reader", "Open Stillpanel in the sidebar of Home Assistant, choose “Readers”, “Add a reader”, and type this number.", answer.code);
+      } else if (status === 400 && me.key) { me = {}; keep(); }
+      else if (status === 403) say("Only at home", "A reader can be connected only in the home network, not over the internet.");
+      else if (status === 429) say("One moment", "Too many readers are waiting for a number. Trying again.");
+      else say("No answer", status === 503 ? "Stillpanel is not set up in Home Assistant yet." : "Home Assistant does not answer. Trying again.");
+      later(hello, 3000);
+    });
+  }
+
+  /* ---- the page */
+  function page(touch) {
+    var data = screenSize();
+    data.panel = me.panel; data.key = me.key; data.have = have; data.app = APP; data.model = model(); data.format = "json";
+    if (touch) data.touch = touch;
+    wait = ask("page", data, function (status, answer) {
+      if (status === 200) { fails = 0; offline(false); show(answer, function () { next(answer.replaced ? 5000 : 0); }); return; }
+      touches = []; /* what was pressed while nobody listened must not happen later */
+      if (status === 410 || status === 401) { me = { gone: true, key: undefined }; have = 0; keep(); hello(); return; }
+      fails++;
+      unpress();
+      if (fails > 1) offline(true);
+      later(function () { next(0); }, Math.min(30000, 2000 * fails));
+    });
+    wait.touch = touch;
+  }
+  function next(ms) {
+    if (touches.length) { clearTimeout(timer); page(touches.shift()); }
+    else if (ms) later(function () { page(); }, ms);
+    else page();
+  }
+
+  function fit() {
+    var w = window.innerWidth, h = window.innerHeight;
+    scale = Math.min(w / truth.width, h / truth.height);
+    canvas.style.width = truth.width * scale + "px"; canvas.style.height = truth.height * scale + "px";
+    canvas.style.left = (w - truth.width * scale) / 2 + "px"; canvas.style.top = (h - truth.height * scale) / 2 + "px";
+  }
+  var flash = false; /* black for a moment: nobody can aim at a button */
+  function show(answer, done) {
+    var parts = answer.parts || [], left = parts.length, images = [], i;
+    if (!left) { have = answer.seq; if (answer.areas) areas = answer.areas; unpress(); done(); return; }
+    painting++;
+    function ready() {
+      if (--left) return;
+      var first = parts[0], whole = answer.full, n;
+      if (whole && (truth.width !== first[2] || truth.height !== first[3])) { truth.width = canvas.width = first[2]; truth.height = canvas.height = first[3]; }
+      for (n = 0; n < parts.length; n++) { tpen.fillStyle = "#fff"; tpen.fillRect(parts[n][0], parts[n][1], parts[n][2], parts[n][3]); tpen.drawImage(images[n], parts[n][0], parts[n][1]); }
+      have = answer.seq;
+      if (answer.areas) areas = answer.areas;
+      say("");
+      fit();
+      if (whole) { flash = true; pen.fillStyle = "#000"; pen.fillRect(0, 0, canvas.width, canvas.height); setTimeout(function () { flash = false; painting--; unpress(); done(); }, 160); }
+      else { painting--; unpress(); done(); }
+    }
+    for (i = 0; i < parts.length; i++) { images[i] = new Image(); images[i].onload = ready; images[i].onerror = ready; images[i].src = "data:image/png;base64," + parts[i][4]; }
+  }
+  function unpress() { if (truth.width) pen.drawImage(truth, 0, 0); }
+
+  /* a touched button turns black at once, in its own round shape */
+  function press(a) {
+    var x = a[1], y = a[2], w = a[3], h = a[4], r = a[5], d, p, i, j, dx, dy;
+    try { d = pen.getImageData(x, y, w, h); } catch (e) { return; }
+    p = d.data;
+    var edge = Math.max(2, Math.min(6, Math.round(truth.width / 250))), far;
+    for (j = 0; j < h; j++) for (i = 0; i < w; i++) {
+      dx = i < r ? r - i : i >= w - r ? i - (w - r - 1) : 0; dy = j < r ? r - j : j >= h - r ? j - (h - r - 1) : 0;
+      far = dx && dy ? dx * dx + dy * dy : 0;
+      if (far > r * r) continue;
+      var k = 4 * (j * w + i), black = i < edge || j < edge || i >= w - edge || j >= h - edge || (far && far > (r - edge) * (r - edge));
+      p[k] = p[k + 1] = p[k + 2] = black ? 0 : 255 - p[k];
+    }
+    pen.putImageData(d, x, y);
+  }
+  function touched(px, py) {
+    var box = canvas.getBoundingClientRect(), x = (px - box.left) / scale, y = (py - box.top) / scale, i, a;
+    if (flash || !me.panel || canvas.style.display === "none") return;
+    for (i = areas.length - 1; i >= 0; i--) {
+      a = areas[i];
+      if (x < a[1] || y < a[2] || x >= a[1] + a[3] || y >= a[2] + a[4]) continue;
+      if (a[6]) press(a);
+      if (wait && !wait.touch) { wait.leave(); wait = null; page(a[0]); }
+      else if (!wait && !painting) { clearTimeout(timer); page(a[0]); }
+      else if (touches.length < 8) touches.push(a[0]);
+      return;
+    }
+  }
+  var last = 0;
+  document.addEventListener("touchstart", function (e) { last = +new Date(); var t = e.changedTouches[0]; touched(t.clientX, t.clientY); if (e.cancelable !== false) e.preventDefault(); }, false);
+  document.addEventListener("mousedown", function (e) { if (new Date() - last > 1000) touched(e.clientX, e.clientY); }, false);
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); }, false);
+
+  window.addEventListener("resize", function () {
+    var s = JSON.stringify(screenSize());
+    if (s === sized) return;
+    sized = s;
+    if (truth.width) fit();
+    if (wait && !wait.touch && me.panel) { wait.leave(); wait = null; later(function () { page(); }, 300); }
+  }, false);
+  if (navigator.wakeLock && navigator.wakeLock.request) {
+    var stay = function () { if (!document.hidden) navigator.wakeLock.request("screen")["catch"](function () {}); };
+    document.addEventListener("visibilitychange", stay, false);
+    stay();
+  }
+
+  truth.width = truth.height = 0;
+  say("Stillpanel", "One moment…");
+  if (me.panel && me.key) page(); else hello();
+})();
+</script>
+</body>
+</html>

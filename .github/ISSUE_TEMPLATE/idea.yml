@@ -1,0 +1,8 @@
+name: Idea
+description: A card, a look or a setting that is missing
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes: {label: What would you like to do with your panel}
+    validations: {required: true}

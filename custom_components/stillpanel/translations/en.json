@@ -1,0 +1,74 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Stillpanel",
+        "description": "Turns an e-ink reader into a wall panel. After this step, open **Stillpanel** in the sidebar: there you connect a reader and make its pages."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Stillpanel is already set up. Add more readers on its page in the sidebar."
+    }
+  },
+  "entity": {
+    "button": {
+      "refresh": {
+        "name": "Refresh the screen"
+      }
+    },
+    "select": {
+      "dashboard": {
+        "name": "Dashboard"
+      }
+    }
+  },
+  "services": {
+    "show": {
+      "name": "Show",
+      "description": "Turns a reader to a page of its dashboard, opens a window, shows a message or changes variables of a page with code.",
+      "fields": {
+        "reader": {
+          "name": "Reader",
+          "description": "The reader to turn. A program of a dashboard needs none: it means its own reader."
+        },
+        "page": {
+          "name": "Page",
+          "description": "The id of a page to open."
+        },
+        "window": {
+          "name": "Window",
+          "description": "The id of a window to open over the page."
+        },
+        "vars": {
+          "name": "Variables",
+          "description": "New values for variables of the page or the dashboard."
+        },
+        "say": {
+          "name": "Message",
+          "description": "A message that is shown for eight seconds."
+        },
+        "back": {
+          "name": "Go back",
+          "description": "Go back to the page before."
+        },
+        "close": {
+          "name": "Close the window",
+          "description": "Close the window that is open."
+        },
+        "remember": {
+          "name": "Remember",
+          "description": "Values that the code of a page finds with remembered()."
+        },
+        "seconds": {
+          "name": "For how long",
+          "description": "How long these values are kept."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_possible": {
+      "message": "{reason}"
+    }
+  }
+}
