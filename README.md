@@ -16,11 +16,18 @@ Turn an old e-ink reader into a wall panel for Home Assistant. You make its page
 
 ## What it runs on
 
-| Reader | How | State |
-|---|---|---|
-| PocketBook with a touch screen, firmware 4.4 or later | Its own app | Written for the PocketBook 623 (Touch Lux). Its own file is tested in an emulator with the C library of the reader; the screen, the buttons and the light were stand-ins. **Not tried on a real reader yet** |
-| E-ink tablets with Android, old tablets and phones | Browser | Works |
-| Kobo, Kindle | Their browser | Should work, not tested. Apps are planned |
+A PocketBook with a touch screen and firmware 4.4 or later, with its own small app. The app runs on a real PocketBook 623 (Touch Lux). For the others Stillpanel knows the screen, but nobody has tried them on a real one yet: [tell how it goes](https://github.com/serhii-moskalenko/stillpanel/issues/new?template=reader.yml).
+
+| Screen | Models |
+|---|---|
+| 6″, 600 × 800 | 622 Touch, 624 Basic Touch, 625 Basic Touch 2, 640 Aqua |
+| 6″, 758 × 1024 | **623 Touch Lux**, 618 Basic Lux 4, 619 Verse Lite, 626 Touch Lux 2 and 3, 627 Touch Lux 4, 628 Touch Lux 5, 629 Verse, 630 Sense, 641 Aqua 2, 650 Ultra |
+| 6″, 1072 × 1448 | 631 Touch HD and HD 2, 632 Touch HD 3, 633 Color, 634 Verse Pro and Pro Color, 635 Verta and Verta Color |
+| 7″ | 700 Era and Era Color, 710 Era Lite |
+| 7.8″ | 740 InkPad 3 and 3 Pro, 741 InkPad Color, 743 InkPad 4, Color 2 and Color 3 |
+| Others | 5084 Q (5.8″), 801 Color Lux and 840 InkPad (8″), 970 InkPad Lite (9.7″), 1030 InkPad One and 1040 InkPad X (10.3″) |
+
+Colour screens show shades of grey. A model that is not in the list works with the size of its screen typed in by hand. Readers without a touch screen cannot be a panel: 515, 606, 611, 613, 614, 615, 616 and 617. PocketBooks with Android (InkPad X Pro, InkPad Eo, Color Note) cannot run the app.
 
 You need Home Assistant 2026.10 or later.
 
@@ -39,19 +46,13 @@ The app on a PocketBook is not updated this way. Most changes do not need a new 
 
 ### PocketBook
 
-1. Choose **PocketBook**, check the address of Home Assistant and press **Download the app**. The address must be a number such as `192.168.1.10`, and it must not change: give Home Assistant a fixed address in your router.
+1. Choose your model, or **Another size** and type its screen. Check the address of Home Assistant and press **Download the app**. The address must be a number such as `192.168.1.10`, and it must not change: give Home Assistant a fixed address in your router.
 2. Connect the reader by cable, choose **PC link**, and open the ZIP. In its folder `applications` are two things, `stillpanel.app` and the folder `stillpanel`. Copy both into the folder `applications` on the reader. Do not replace that folder itself: other apps may be in it.
 3. Eject the reader, unplug it, and start **Stillpanel** in its **Applications**.
 
 While the app runs the reader stays awake, so leave it on a charger. The menu button or the back button closes the app. When you copy a newer app later, close it on the reader first.
 
 The app needs plain `http` in your home network. If Home Assistant itself is set up with its own certificate (`ssl_certificate`), the app cannot reach it. A proxy in front of Home Assistant or Nabu Casa is no obstacle.
-
-### Anything with a browser
-
-1. Choose **Anything with a browser**.
-2. Open the address you see there, such as `http://192.168.1.10:8123/stillpanel-reader`, in the browser of the device.
-3. Type the six digits it shows into Home Assistant.
 
 ## Tabs, pages and rooms
 

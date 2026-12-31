@@ -131,14 +131,9 @@ class Screen:
 
 
 def screen_for(device: dict[str, Any], position: str) -> Screen:
-    """Return the screen of a device in the position of its layout. A browser turns by itself."""
+    """Return the screen of a device in the position of its layout."""
     screen = Screen(device["width"], device["height"], device["dpi"])
-    return screen.turned() if position == "side" and can_turn(device) else screen
-
-
-def can_turn(device: dict[str, Any]) -> bool:
-    """Tell whether Stillpanel turns the picture for this device."""
-    return device.get("kind") != "browser"
+    return screen.turned() if position == "side" else screen
 
 
 def new_board(name: str, layout: dict[str, Any] | None = None, rev: int = 0) -> dict[str, Any]:
@@ -427,7 +422,7 @@ def clean_layout(raw: Any, device: dict[str, Any], icons: set[str]) -> dict[str,
         raise LayoutError(f"{TABS} tabs are the most that fit.")
     if hidden.count(True) > PAGES:
         raise LayoutError(f"{PAGES} pages besides the tabs are the most.")
-    position = _one_of(raw.get("position"), ("up", "side"), "up") if can_turn(device) else "up"
+    position = _one_of(raw.get("position"), ("up", "side"), "up")
     grid = screen_for(device, position).grid
     ids: set[str] = set()
     tabs = []

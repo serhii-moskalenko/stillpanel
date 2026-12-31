@@ -1,10 +1,8 @@
-/* The whole way: pages made in the editor, shown and touched on a reader with a browser. Needs a fresh test Home Assistant. */
-const { open, ok, end, url, out } = require("./lib.cjs");
+/* The whole way: pages made in the editor, shown and touched on a stand-in for the reader. Needs a fresh test Home Assistant. */
+const fs = require("fs"), { open, ok, end, url, out } = require("./lib.cjs"), { connect, keyOf } = require("./reader.cjs");
 const APP = "stillpanel-app ";
 (async () => {
   const { browser, context, page, errors } = await open();
-  const reader = await browser.newPage({ viewport: { width: 758, height: 1024 } });
-  reader.on("pageerror", (e) => errors.push("reader: " + e.message));
   const el = (s) => page.locator(APP + s), act = (a) => el(`[data-a="${a}"]`).first().click();
   const app = (run, arg) => page.evaluate(([r, a]) => { const find = (n) => { for (const x of n.querySelectorAll("*")) { if (x.localName === "stillpanel-app") return x; const y = x.shadowRoot && find(x.shadowRoot); if (y) return y; } }; window.__app ??= find(document); return new Function("app", "ed", "a", "return " + r)(window.__app, window.__app.editor, a); }, [run, arg]);
   const state = (id) => page.evaluate((i) => { const h = document.querySelector("home-assistant").hass.states[i]; return h && { s: h.state, a: h.attributes }; }, id);
@@ -18,13 +16,13 @@ const APP = "stillpanel-app ";
   /* connect */
   await page.goto(url + "/stillpanel");
   await page.waitForSelector(APP + ".headline", { timeout: 60000 });
-  await reader.goto(url + "/stillpanel-reader");
-  const code = await reader.textContent("#words i");
-  await act("add"); await act("kind|browser");
-  await el("#code").fill("000001"); await act("pair");
-  await until("a wrong number is refused", () => el(".err").textContent());
-  await until("the sheet names who waits", async () => /Waiting: Browser/.test(await el("#sheet").textContent()));
-  await el("#code").fill(code); await el("#s-name").fill("Hall <b>panel</b>"); await el("#s-inches").selectOption("6"); await act("pair");
+  await act("add"); await act("package"); await until("a model must be chosen", () => el(".err").textContent());
+  await el("#s-model").selectOption("custom"); await el("#s-w").fill("758"); await act("package"); await until("half a size is refused", () => el(".err").textContent());
+  await el("#s-model").selectOption("623"); ok("its screen is told", /6″, 758 × 1024, with a light\. Tested/.test(await el("#sheet").textContent()));
+  await el("#s-name").fill("Hall <b>panel</b>"); await el("#s-host").fill("192.168.1.10");
+  const [file] = await Promise.all([page.waitForEvent("download"), act("package")]);
+  const reader = connect(url, await app("app.info.panels[0].id"), keyOf(fs.readFileSync(await file.path())));
+  await until("the sheet notices the first start", async () => /is connected/.test(await el("#sheet").textContent()), 9000); await el('#sheet [data-a^="edit|"]').click();
   await page.waitForSelector(APP + "#page .start");
   ok("a name is text, not HTML", (await el(".who b").textContent()) === "Hall <b>panel</b>");
   ok("12 by 16 squares", (await app("[ed.grid.columns, ed.grid.rows].join()")) === "12,16");
@@ -103,25 +101,24 @@ const APP = "stillpanel-app ";
 
   /* save: the reader shows the same picture */
   await act("save"); await until("saved", async () => !(await app("ed.dirty()")));
-  const whole = async () => reader.evaluate(() => { const k = document.getElementById("c"); return [k.width, k.height, k.getContext("2d").getImageData(0, 0, k.width, k.height).data.reduce((s, v, i) => (i % 4 ? s : s + (v < 128)), 0)]; });
-  await until("the reader draws the page", async () => (await whole())[2] > 30000); await reader.waitForTimeout(500);
-  await reader.screenshot({ path: out + "/e3-reader.png" }); await page.screenshot({ path: out + "/e3-editor.png" });
+  await until("the reader draws the page", async () => reader.dark() > 30000); await reader.wait(500);
+  reader.save(out + "/e3-reader.png"); await page.screenshot({ path: out + "/e3-editor.png" });
 
   /* touches on the reader; places are in mm of the 6-inch page */
-  const touch = async (mmx, mmy) => { const s = await reader.evaluate(() => { const k = document.getElementById("c").getBoundingClientRect(); return [k.left, k.top, k.width]; }), k = s[2] / (await app("ed.grid.width")); await reader.mouse.click(s[0] + mmx * k, s[1] + mmy * k); };
+  const touch = async (mmx, mmy) => { const k = reader.width / (await app("ed.grid.width")); await reader.tap(mmx * k, mmy * k); };
   const at = async (id, fx, fy) => { const a = await app("ed.area()"), q = (await cards()).find((x) => x.id === id || x.kind === id); return [a.x + (q.x + q.w * fx) * a.cw, a.y + (q.y + q.h * fy) * a.ch]; };
   await touch(...(await at("light", 0.07, 0.7))); await until("the first button turns the lamp off", async () => (await state("light.ceiling_lights")).s === "off");
   await touch(...(await at("light", 0.94, 0.7))); await until("the last one makes it full", async () => (await state("light.ceiling_lights")).a.brightness === 255);
-  const n = await whole(); await page.evaluate(() => document.querySelector("home-assistant").hass.callService("light", "turn_off", { entity_id: "light.ceiling_lights" }));
-  await until("a change in the home reaches the reader", async () => (await whole())[2] !== n[2], 4000);
+  const n = reader.dark(); await page.evaluate(() => document.querySelector("home-assistant").hass.callService("light", "turn_off", { entity_id: "light.ceiling_lights" }));
+  await until("a change in the home reaches the reader", async () => reader.dark() !== n, 4000);
   const tabAt = (i, of) => [(i + 0.5) * (91 / of), 123 - 6];
-  await touch(...tabAt(3, 4)); await act("tab|3"); await reader.waitForTimeout(900); await reader.screenshot({ path: out + "/e4-doors.png" });
-  await touch(...(await at("lock", 0.5, 0.5))); await reader.waitForTimeout(700); await reader.screenshot({ path: out + "/e5-lock.png" });
+  await touch(...tabAt(3, 4)); await act("tab|3"); await reader.wait(900); reader.save(out + "/e4-doors.png");
+  await touch(...(await at("lock", 0.5, 0.5))); await reader.wait(700); reader.save(out + "/e5-lock.png");
   ok("an unlock is asked first", (await state("lock.front_door")).s === "locked");
   await touch(65, 73); await until("Unlock unlocks", async () => (await state("lock.front_door")).s === "unlocked", 8000);
-  await reader.waitForTimeout(1500); /* the question is gone from the reader a moment after the lock has moved */
+  await reader.wait(1500); /* the question is gone from the reader a moment after the lock has moved */
   await touch(...(await at("list", 0.5, 0.35))); await until("a tick on the list is saved", async () => (await state("todo.shopping")).s === "3");
-  await touch(...(await at("list", 0.93, 0.09))); await reader.waitForTimeout(700); await reader.screenshot({ path: out + "/e6-keys.png" });
+  await touch(...(await at("list", 0.93, 0.09))); await reader.wait(700); reader.save(out + "/e6-keys.png");
   await browser.contexts()[0]; ok("no errors in the pages", !errors.length, JSON.stringify(errors));
 
   /* somebody else saves */
@@ -137,10 +134,10 @@ const APP = "stillpanel-app ";
   await until("the PIN is on", () => app("app.info.panels[0].settings.guard === 'pin' && app.info.panels[0].has_pin"));
   ok("no key and no PIN reach the editor", !/"(key|hash|salt|pin)":/.test(JSON.stringify(await app("app.call('get')"))));
   await act(`set|${id}|home_after|5`); await until("a setting is kept", () => app("app.info.panels[0].settings.home_after === 5"));
-  await reader.setViewportSize({ width: 1024, height: 700 }); await until("another size is noticed", () => el(`[data-a="size|${id}"]`).count(), 9000); await act(`size|${id}`); await until("and taken over", () => app("app.info.panels[0].device.width === 1024")); await act(`edit|${id}`);
+  await reader.turn(1024, 758); await until("another size is noticed", () => el(`[data-a="size|${id}"]`).count(), 9000); await act(`size|${id}`); await until("and taken over", () => app("app.info.panels[0].device.width === 1024")); await act(`edit|${id}`);
   await until("the cards find places on the wide screen", async () => (await app("ed.grid.columns > ed.grid.rows")) && (await app("ed.doc.tabs.every(t => t.cards.every(c => c.x + c.w <= ed.grid.columns && c.y + c.h <= ed.grid.rows))"))); await page.waitForTimeout(700); await page.screenshot({ path: out + "/e8-wide.png" });
   await act("save"); await until("and can be saved", async () => !(await app("ed.dirty()")));
-  await act("view|setup"); await act(`remove|${id}`); await act("yes"); await until("the reader notices that it was removed", async () => /removed/.test(await reader.textContent("#words")), 9000);
+  await act("view|setup"); await act(`remove|${id}`); await act("yes"); await until("the reader notices that it was removed", () => reader.removed, 9000);
   ok("no errors at the end", !errors.length, JSON.stringify(errors));
-  await browser.close(); end();
+  reader.stop(); await browser.close(); end();
 })().catch((e) => { console.log("FAILED", (e.stack || e.message).slice(0, 1500)); end(); process.exit(1); });

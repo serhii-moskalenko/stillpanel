@@ -1,4 +1,4 @@
-"""All readers of the home: what is saved about them, pairing, and their sessions."""
+"""All readers of the home: what is saved about them, and their sessions."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 import hashlib
 import hmac
+from math import hypot
 import secrets
 import time
 from typing import Any
@@ -24,23 +25,13 @@ from .const import DOMAIN, TITLE
 from .home import Home
 from .icons import CHOICE
 from .model import BOARDS, LayoutError, clean_layout, new_board
+from .readers import find
 from .session import Session
 
 SIGNAL_NEW = f"{DOMAIN}_new"
 SIGNAL_CHANGED = f"{DOMAIN}_changed"
-CODE_S = 600
-"""How long a code on a reader is good."""
-CODES = 12
-CODES_EACH = 4
-"""How many readers can wait for their code at the same time."""
-
 USUAL: dict[str, Any] = {"home_after": 2, "clear_tabs": True, "clear_every": 60, "guard": "ask"}
 CHOICES = {"home_after": (0, 1, 2, 5, 10), "clear_every": (0, 30, 60, 180), "clear_tabs": (True, False), "guard": ("ask", "pin", "off")}
-KINDS = ("browser", "pocketbook")
-KNOWN_DPI = {(600, 800): 167, (758, 1024): 212, (1072, 1448): 300, (1236, 1648): 300, (1264, 1680): 300, (1404, 1872): 300, (1200, 1600): 200, (825, 1200): 150}
-"""Pixels in an inch of the screens of PocketBook."""
-
-
 class HubError(ValueError):
     """Something that cannot be done; the text is for the person at the editor."""
 
@@ -54,38 +45,18 @@ def _device(registry: dr.DeviceRegistry, entry_id: str, panel_id: str) -> dr.Dev
     return next((device for device in dr.async_entries_for_config_entry(registry, entry_id) if (DOMAIN, panel_id) in device.identifiers), None)
 
 
-def clean_device(raw: dict[str, Any], former: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Return what a reader says about itself, within limits."""
+def _words(raw: dict[str, Any], key: str, most: int) -> str:
+    return "".join(c for c in str(raw.get(key) or "") if c.isprintable()).strip()[:most]
 
-    def number(key: str, low: float, high: float, usual: float) -> float:
-        value = raw.get(key, (former or {}).get(key, usual))
-        return min(high, max(low, value)) if type(value) in (int, float) else usual
 
-    def words(key: str, most: int) -> str:
-        return "".join(c for c in str(raw.get(key) or (former or {}).get(key) or "") if c.isprintable())[:most]
-
-    device = {
-        "kind": raw.get("kind") if raw.get("kind") in KINDS else (former or {}).get("kind", "browser"),
-        "model": words("model", 60) or "E-ink reader",
-        "app": words("app", 20),
-        "width": int(number("width", 240, 4000, 758)),
-        "height": int(number("height", 240, 4000, 1024)),
-        "dpi": round(float(number("dpi", 60, 600, 212)), 1),
-    }
-    if device["width"] * device["height"] > 6_000_000:
+def _size(raw: dict[str, Any], device: dict[str, Any]) -> tuple[int, int]:
+    """Return width and height that a reader tells, or the saved ones when it tells none."""
+    width, height = raw.get("width"), raw.get("height")
+    if type(width) is not int or type(height) is not int or not (240 <= width <= 4000 and 240 <= height <= 4000):
+        return device["width"], device["height"]
+    if width * height > 6_000_000:
         raise HubError("This screen is too large.")
-    return device
-
-
-@dataclass
-class Waiting:
-    """A reader that shows a code."""
-
-    key: str
-    code: str
-    device: dict[str, Any]
-    until: float
-    address: str = ""
+    return width, height
 
 
 @dataclass
@@ -96,7 +67,6 @@ class Hub:
     entry: ConfigEntry
     panels: dict[str, dict[str, Any]] = field(default_factory=dict)
     sessions: dict[str, Session] = field(default_factory=dict)
-    waiting: dict[str, Waiting] = field(default_factory=dict)
     trials: dict[int, Any] = field(default_factory=dict)
     """“Try it” of the open editors, by connection."""
 
@@ -113,6 +83,8 @@ class Hub:
         for panel_id, panel in saved["panels"].items():
             if "boards" not in panel:  # saved before a reader could have several
                 panel["boards"], panel["shown"] = {"main": new_board("Main", panel.pop("layout"), panel.pop("rev"))}, "main"
+            if panel["device"]["kind"] == "browser":  # 0.1.0 had them. The pages wait for a PocketBook with the app
+                panel["device"].update(kind="pocketbook", model="PocketBook", app="")
             panel["settings"] = {**USUAL, **panel.get("settings", {}), "light": light.clean(panel.get("settings", {}).get("light"))}
             self._open(panel_id, panel)
         self.entry.async_on_unload(self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, self.stop))
@@ -131,16 +103,11 @@ class Hub:
 
     @callback
     def _look_around(self, _now: Any) -> None:
-        """Notice readers that came or went, and forget old codes."""
+        """Notice readers that came or went."""
         for panel_id, session in self.sessions.items():
             if self._was_online.get(panel_id) != session.online:
                 self._was_online[panel_id] = session.online
                 self.tell(panel_id)
-        old = [key for key, one in self.waiting.items() if one.until < time.monotonic()]
-        for key in old:
-            del self.waiting[key]
-        if old:
-            self.tell(None)
 
     @callback
     def tell(self, panel_id: str | None) -> None:
@@ -156,14 +123,25 @@ class Hub:
     def _open(self, panel_id: str, panel: dict[str, Any]) -> None:
         self.panels[panel_id] = panel
         self.sessions[panel_id] = Session(self, panel_id, panel)
+        self._register(panel_id)
+
+    def _register(self, panel_id: str) -> None:
+        """Tell Home Assistant what the reader is and which app runs on it."""
+        panel = self.panels[panel_id]
         dr.async_get(self.hass).async_get_or_create(
-            config_entry_id=self.entry.entry_id, identifiers={(DOMAIN, panel_id)}, name=panel["name"], manufacturer=TITLE, model=panel["device"]["model"], sw_version=panel["device"]["app"] or None, configuration_url=f"homeassistant://{DOMAIN}"
+            config_entry_id=self.entry.entry_id,
+            identifiers={(DOMAIN, panel_id)},
+            name=panel["name"],
+            manufacturer=TITLE,
+            model=panel["device"]["model"],
+            sw_version=panel["device"]["app"] or None,
+            configuration_url=f"homeassistant://{DOMAIN}",
         )
 
     async def add(self, name: str, device: dict[str, Any], key_hash: str) -> str:
         """Save a new reader. Returns its id."""
         panel_id = secrets.token_hex(4)
-        self._open(panel_id, {"name": " ".join(name.split())[:40] or "E-ink panel", "key": key_hash, "device": device, "boards": {"main": new_board("Main")}, "shown": "main", "settings": {**USUAL, "clear_tabs": device["kind"] != "browser", "light": light.clean(None)}})
+        self._open(panel_id, {"name": " ".join(name.split())[:40] or "E-ink panel", "key": key_hash, "device": device, "boards": {"main": new_board("Main")}, "shown": "main", "settings": {**USUAL, "light": light.clean(None)}})
         await self.save()
         async_dispatcher_send(self.hass, SIGNAL_NEW, panel_id)
         self.tell(panel_id)
@@ -204,28 +182,26 @@ class Hub:
         charging = raw.get("charging") is True
         news = (battery, charging) != (session.battery, session.charging) or not self._was_online.get(panel_id)
         session.battery, session.charging = battery, charging
-        app, panel = "".join(c for c in str(raw.get("app") or "") if c.isprintable())[:20], session.panel
-        if app and app != panel["device"]["app"]:
-            panel["device"]["app"] = app
-            registry = dr.async_get(self.hass)
-            if device := _device(registry, self.entry.entry_id, panel_id):
-                registry.async_update_device(device.id, sw_version=app)
-            await self.save()
-            news = True
-        seen = clean_device({**raw, "kind": panel["device"]["kind"]}, panel["device"])
-        other = [seen["width"], seen["height"], seen["dpi"]] if (seen["width"], seen["height"]) != (panel["device"]["width"], panel["device"]["height"]) else None
-        if other and panel["device"]["kind"] == "pocketbook" and not any(board["rev"] for board in panel["boards"].values()):
-            panel["device"].update(width=other[0], height=other[1], dpi=KNOWN_DPI.get((min(other[:2]), max(other[:2])), other[2]))
-            other = None
-            await self.save()
-            news = True
-        model = "".join(c for c in str(raw.get("model") or "") if c.isprintable())[:60]
-        if model and panel["device"]["model"] == "PocketBook" != model:
-            panel["device"]["model"] = f"PocketBook {model.removeprefix('PocketBook').strip()}"
-            await self.save()
-            news = True
+        panel, device = session.panel, session.panel["device"]
+        told = {key: _words(raw, key, most) for key, most in (("app", 20), ("firmware", 40), ("model", 60))}
+        found = find(told["model"])
+        if told["model"]:
+            told["model"] = found.title if found else f"PocketBook {told['model'].removeprefix('PocketBook').strip()}".strip()
+        if fresh := {key: value for key, value in told.items() if value and value != device.get(key)}:
+            device.update(fresh)
+            self._register(panel_id)
+        size = _size(raw, device)
+        inches = found.inches if found else hypot(device["width"], device["height"]) / device["dpi"]
+        dpi = found.dpi if found and sorted(size) == [found.width, found.height] else round(hypot(*size) / inches, 1)
+        other = [*size, dpi] if size != (device["width"], device["height"]) or (found and abs(dpi - device["dpi"]) > 1) else None
+        if other and not any(board["rev"] for board in panel["boards"].values()):  # nothing is made for the former size yet
+            device.update(width=other[0], height=other[1], dpi=other[2])
+            fresh, other = {"size": ""}, None
         if other != panel.get("other_size"):
             panel["other_size"] = other
+            news = True
+        if fresh:
+            await self.save()
             news = True
         if news:
             self._was_online[panel_id] = True
@@ -357,47 +333,6 @@ class Hub:
         if not (saved := panel.get("pin")):
             return False
         return hmac.compare_digest(saved["hash"], await self.hass.async_add_executor_job(_slow_hash, typed, saved["salt"]))
-
-    # ---- pairing with a code
-
-    def hello(self, raw: dict[str, Any], address: str = "") -> dict[str, Any]:
-        """Answer a reader without a home: its code, or its number once somebody typed the code."""
-        key, new = raw.get("key"), {}
-        if key is None:  # an old browser has no good random numbers of its own
-            key = secrets.token_hex(32)
-            new = {"key": key}
-        if not isinstance(key, str) or not 32 <= len(key) <= 100 or not key.isascii() or not key.isalnum():
-            raise HubError("bad key")
-        mine = hashed(key)
-        for panel_id, panel in self.panels.items():
-            if hmac.compare_digest(panel["key"], mine):
-                return {"panel": panel_id}
-        now = time.monotonic()
-        one = self.waiting.get(mine)
-        if one is None or one.until < now:
-            alive = {k: w for k, w in self.waiting.items() if w.until >= now and k != mine}
-            own = sorted((w for w in alive.values() if w.address == address), key=lambda w: w.until)
-            if len(own) >= CODES_EACH:  # one device must not take all the places
-                del alive[own[0].key]
-            if len(alive) >= CODES:
-                raise HubError("busy")
-            used = {w.code for w in alive.values()}
-            while (code := f"{secrets.randbelow(1_000_000):06d}") in used:
-                pass
-            one = Waiting(mine, code, clean_device(raw), now + CODE_S, address)
-            self.waiting = {**alive, mine: one}
-            self.tell(None)
-        return {"code": one.code, **new}
-
-    async def pair(self, code: str, name: str) -> str:
-        """Connect the reader that shows this code. Returns its id."""
-        code = "".join(c for c in code if c.isdigit())
-        now = time.monotonic()
-        for mine, one in list(self.waiting.items()):
-            if one.until >= now and hmac.compare_digest(one.code, code):
-                del self.waiting[mine]
-                return await self.add(name, one.device, mine)
-        raise HubError("No reader shows this code. Look at it again: a code changes after ten minutes.")
 
     @callback
     def stop(self, _event: Any = None) -> None:

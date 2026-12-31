@@ -14,7 +14,7 @@ const APP = "stillpanel-app ", NAME = `Phone ${Date.now() % 10000}`, root = path
 
   await page.goto(url + "/stillpanel");
   await page.waitForSelector(APP + '[data-a="view|setup"]', { timeout: 20000 }); await page.waitForTimeout(500); await act("view|setup");
-  await shot("1"); await act("add"); await act("kind|pocketbook");
+  await shot("1"); await act("add"); await el("#s-model").selectOption("623");
   await el("#s-name").fill(NAME); const host = execFileSync("docker", ["inspect", container, "--format", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}"]).toString().trim();
   await el("#s-host").fill("homeassistant.local"); await wide("the sheet"); await shot("2");
   await act("package"); for (let i = 0; i < 40 && !(await el("#sheet .err").textContent()); i++) await page.waitForTimeout(100);

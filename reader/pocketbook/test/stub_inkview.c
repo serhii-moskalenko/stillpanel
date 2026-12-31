@@ -18,6 +18,7 @@ void OpenScreen() { if (getenv("PANEL_SIZE")) sscanf(getenv("PANEL_SIZE"), "%dx%
 int ScreenWidth() { return width; }
 int ScreenHeight() { return height; }
 char *GetDeviceModel() { return "Stub \"623\""; }
+char *GetSoftwareVersion() { return "W623.4.4.614\n"; }
 void ClearScreen() { memset(screen, 255, width * height); }
 void FillArea(int x, int y, int w, int h, int c) { int i;
     if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > width || y + h > height) { bad("FillArea", x, y, w, h); return; }

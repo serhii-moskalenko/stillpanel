@@ -12,11 +12,11 @@ const copy = (x) => JSON.parse(JSON.stringify(x));
   const el = (s) => page.locator("stillpanel-app").locator(s), act = (a) => el(`[data-a="${a}"]:visible`).first().click();
   const wait = (ms) => page.waitForTimeout(ms), until = async (what, test) => { for (let i = 0; i < 60; i++) { if (await test()) return ok(what, true); await wait(100); } ok(what, false); };
   const shot = (n) => page.screenshot({ path: path.join(out, `pages-${n}.png`) }), saved = () => app("!ed.dirty()");
-  const reader = (name, size) => app(`app.call("package", { host: "192.168.1.10", name: arg.name, size: arg.size }).then((a) => { app.replace(a.panel); return a.panel.id; })`, { name, size });
+  const reader = (name, model) => app(`app.call("package", { host: "192.168.1.10", name: arg.name, model: arg.model }).then((a) => { app.replace(a.panel); return a.panel.id; })`, { name, model });
   const area = await app(`app._hass.callWS({ type: "config/area_registry/create", name: "Test den" }).then((a) => a.area_id).catch(() => "test_den")`);
   for (const id of ["light.bed_light", "light.ceiling_lights", "switch.decorative_lights", "climate.ecobee"]) await app(`app._hass.callWS({ type: "config/entity_registry/get", entity_id: arg[0] }).then((e) => app._hass.callWS({ type: "config/device_registry/update", device_id: e.device_id, area_id: arg[1] }))`, [id, area]);
   await app("app.entities()"); await wait(400);
-  const a = await reader("One", "6"), b = await reader("Two", "6");
+  const a = await reader("One", "623"), b = await reader("Two", "623");
   await app("(app.edit(arg), 0)", a); await wait(300);
 
   /* a page button makes its page */

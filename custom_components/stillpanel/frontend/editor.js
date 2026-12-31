@@ -879,7 +879,7 @@ ${t.hidden && !t.window ? field("Belongs to the tab", `<select id="t-under" aria
 <div class="row">${own ? "" : btn("addcard", ic("plus", 18) + "Add a card", "sec")}${t.hidden ? btn("deltab", t.window ? "Delete window" : "Delete page", "sec red") : n > 1 ? btn("shift|-1", "Move left", "sec", at ? "" : "disabled") + btn("shift|1", "Move right", "sec", at < n - 1 ? "" : "disabled") + btn("deltab", "Delete tab", "sec red") : ""}</div>
 ${!t.window && (t.hidden || n > 1) ? field("In the tab bar", seg("inbar", { 1: "Yes", 0: "No, another page opens it" }, t.hidden ? 0 : 1)) : ""}
 <h3>Tab bar</h3>${n > 1 ? field("Place", seg("bar", { bottom: "Bottom", top: "Top" }, this.doc.bar)) + field("Shows", seg("labels", { both: "Icon and name", name: "Name", icon: "Icon" }, this.doc.labels)) : `<p class="mut">Appears by itself when there are two tabs or more.</p><p>${btn("newtab", "Add a tab", "sec")}</p>`}
-<h3>Screen</h3><p class="mut">${esc(this.panel.device.model)}, ${this.panel.device.inches}″, ${this.grid.columns} × ${this.grid.rows} squares</p>${this.panel.device.turns ? field("Position", seg("pos", { up: "Upright", side: "Sideways" }, this.doc.position)) : '<p class="mut">Turn the device itself to use it upright or sideways, then take over its size under “Readers”.</p>'}
+<h3>Screen</h3><p class="mut">${esc(this.panel.device.model)}, ${this.panel.device.inches}″, ${this.grid.columns} × ${this.grid.rows} squares</p>${field("Position", seg("pos", { up: "Upright", side: "Sideways" }, this.doc.position))}
 <h3>Time</h3>${field("Clock", seg("time|clock", { "": "As in your country", 24: "19:50", 12: "7:50 PM" }, this.doc.clock || ""))}${field("The week begins on", seg("time|week", { "": "As in your country", monday: "Monday", sunday: "Sunday" }, this.doc.week || ""))}`;
   }
 
@@ -1744,7 +1744,7 @@ ${!t.window && (t.hidden || n > 1) ? field("In the tab bar", seg("inbar", { 1: "
   template(x) {
     this.push();
     this.pick = null;
-    if (this.panel.device.turns) this.doc.position = "up";
+    this.doc.position = "up";
     delete this.doc.code;
     this.doc.tabs = [];
     for (const t of x.tabs) {

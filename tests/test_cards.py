@@ -10,9 +10,10 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent))
 from loose import load
 
-cards, draw, facts, icons, model, page, sample = (load(name) for name in ("cards", "draw", "facts", "icons", "model", "page", "sample"))
-READERS = {"6": (758, 1024, 212), "6hd": (1072, 1448, 300), "6old": (600, 800, 167), "7.8": (1404, 1872, 300), "10.3": (1404, 1872, 227), "13.3": (1650, 2200, 207), "phone": (720, 1280, 280), "wide tablet": (1280, 800, 150)}
-SCREEN = model.Screen(*READERS["6"])
+cards, draw, facts, icons, model, page, readers, sample = (load(name) for name in ("cards", "draw", "facts", "icons", "model", "page", "readers", "sample"))
+READERS = {f"{m.width}x{m.height} {m.dpi}": (m.width, m.height, m.dpi) for m in readers.MODELS.values()} | {"13.3": (1650, 2200, 207), "wide": (1280, 800, 150)}
+"""Every screen of the list, and two that somebody could type."""
+SCREEN = model.Screen(*READERS["758x1024 212"])
 AM = datetime(2026, 9, 30, 0, 5)
 LONG = "A very long name of a thing that nobody can read whole"
 PLAIN = [kind for kind in model.KINDS if kind != "slot"]

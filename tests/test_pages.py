@@ -244,7 +244,7 @@ async def test_thermostat_button_and_light(hass, entry, client, admin):
     calls = {name: async_mock_service(hass, *name.split(".")) for name in ("climate.set_hvac_mode", "climate.set_fan_mode", "climate.set_temperature", "script.turn_on")}
     hass.states.async_set("climate.house", "heat_cool", {"hvac_modes": ["off", "heat", "heat_cool"], "fan_modes": ["auto", "on"], "fan_mode": "auto", "target_temp_low": 20, "target_temp_high": 24, "current_temperature": 21, "min_temp": 7, "max_temp": 24})
     hass.states.async_set("script.night", "off")
-    made = await admin("package", name="Hall", host="192.168.1.10")
+    made = await admin("package", name="Hall", model="623", host="192.168.1.10")
     panel, session = made["panel"], entry.runtime_data.sessions[made["panel"]["id"]]
 
     async def ask(have=0, touch=None):

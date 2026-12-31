@@ -2,6 +2,11 @@
 
 ## 0.2.0
 
+- **Choose your PocketBook from a list** of 36 models with a touch screen. The editor draws cards and letters in the true size of that screen. A model that is missing works with its width, height and diagonal typed in.
+- If the reader turns out to be another model than the chosen one, Stillpanel takes over its screen by itself, or asks when pages are made already.
+- The page **Readers** shows the model, the size of the screen, the firmware and the version of the app. **For the firmware copy the app to the reader again**: press **Download the app** there. The former app goes on working without it.
+- A reader without a light no longer has settings for it.
+- **The version for browsers is gone.** Readers that were connected by a browser stop. Their pages stay: press **Download the app** to put them on a PocketBook. A Kobo, a Kindle or a tablet cannot be connected at the moment.
 - **Templates** take the place of the examples: Hallway, Bedside and Kitchen. The page stands at once as in the picture. An empty dashboard offers them with a large button.
 - Cards that have no device yet are yellow and say what to choose. A tap opens the list of the devices that fit. After the choice the next yellow card is marked, also on the next tab.
 - A yellow bar counts what is connected, and **Next** leads from card to card. A card you do not want is deleted from the same list.

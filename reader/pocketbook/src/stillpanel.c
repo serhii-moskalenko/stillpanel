@@ -25,7 +25,7 @@
 #endif
 #define CONFIG_FILE DATA_DIR "/stillpanel.cfg"
 #define LOG_FILE DATA_DIR "/log.dat"        /* .log and .txt appear among the books */
-#define APP_VERSION "0.1.0"
+#define APP_VERSION "0.2.0"
 
 enum {
     PUMP_MS = 250,             /* how often the open request is looked at */
@@ -57,7 +57,7 @@ typedef struct { char id[ID]; rect_t at; int round, press; } place_t;
 static int W, H;
 static int port = 8123;
 static struct in_addr host;
-static char panel[40], key[120], config_error[200], model[40];
+static char panel[40], key[120], config_error[200], model[40], firmware[40];
 
 static unsigned char *page, *screen;    /* the page as Home Assistant drew it, and what is on the screen */
 static int have, have_page;             /* the number of the page; whether there is one worth showing */
@@ -218,7 +218,7 @@ static int limit(int v, int low, int high)
 /* Call when the socket is writable. touch: the id of a place, or NULL to wait for a change. */
 static int send_request(const char *touch)
 {
-    char body[600], out[1000];
+    char body[700], out[1100];
     int err = 0, len;
     socklen_t size = sizeof err;
 
@@ -227,9 +227,9 @@ static int send_request(const char *touch)
         return 0;
     }
     snprintf(body, sizeof body,
-             "{\"panel\":\"%s\",\"key\":\"%s\",\"format\":\"frame\",\"app\":\"" APP_VERSION "\",\"model\":\"%s\",\"width\":%d,\"height\":%d,"
+             "{\"panel\":\"%s\",\"key\":\"%s\",\"format\":\"frame\",\"app\":\"" APP_VERSION "\",\"model\":\"%s\",\"firmware\":\"%s\",\"width\":%d,\"height\":%d,"
              "\"battery\":%d,\"charging\":%s,\"have\":%d%s%s%s%s}",
-             panel, key, model, W, H, limit(GetBatteryPower(), 0, 100), IsCharging() ? "true" : "false", have,
+             panel, key, model, firmware, W, H, limit(GetBatteryPower(), 0, 100), IsCharging() ? "true" : "false", have,
              touch ? ",\"touch\":\"" : "", touch ? touch : "", touch ? "\"" : "",
              lost_at && !touch ? ",\"now\":true" : "");
     len = snprintf(out, sizeof out,
@@ -914,11 +914,19 @@ static void hide(void)
     keep_awake(0);
 }
 
-static void start(void)
+/* Copies what the reader says about itself, without anything that could break the question. */
+static void copy_name(char *to, size_t size, const char *from)
 {
-    const char *m = GetDeviceModel();
     size_t n = 0;
 
+    for (; from && *from && n < size - 1; from++)
+        if ((*from >= 'a' && *from <= 'z') || (*from >= 'A' && *from <= 'Z') || (*from >= '0' && *from <= '9') || strchr(" -.()", *from))
+            to[n++] = *from;
+    to[n] = 0;
+}
+
+static void start(void)
+{
     SetPanelType(0);
     W = limit(ScreenWidth(), 1, SIDE_MAX);
     H = limit(ScreenHeight(), 1, SIDE_MAX);
@@ -930,11 +938,8 @@ static void start(void)
     }
     memset(page, 255, W * H);
     memset(screen, 255, W * H);
-    for (; m && *m && n < sizeof model - 1; m++)
-        if ((*m >= 'a' && *m <= 'z') || (*m >= 'A' && *m <= 'Z') || (*m >= '0' && *m <= '9') || *m == ' ' || *m == '-')
-            model[n++] = *m;
-    if (!n)
-        strcpy(model, "PocketBook");
+    copy_name(model, sizeof model, GetDeviceModel());
+    copy_name(firmware, sizeof firmware, GetSoftwareVersion());
     req.fd = -1;
     load_config();
     log_battery(config_error[0] ? "start " APP_VERSION ": the settings are wrong" : "start " APP_VERSION);

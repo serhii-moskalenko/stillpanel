@@ -29,10 +29,13 @@ You need Docker. For the tests in a browser also Node with Playwright and Chrome
 | `viewer.py`, `session.py`, `trial.py` | What a touch does; one reader; "Try it" |
 | `code.py`, `coded.py`, `pen.py` | What people write themselves: the functions of the templates, running them, and exact drawing |
 | `text.py`, `guide.md` | A dashboard as YAML and back; the guide for people and for an AI |
+| `readers.py` | The models of PocketBook: number, name, screen, light, colour, and whether somebody has tested one |
 | `hub.py`, `http.py`, `api.py` | Readers and their keys; the questions of readers; the commands of the editor |
-| `frontend/` | The editor (`editor.js`), its code (`code.js`), how cards make room (`flow.js`), the tree of pages (`tree.js`), a dashboard as a file (`files.js`), the readers (`setup.js`), the page for browsers (`reader.html`) |
+| `frontend/` | The editor (`editor.js`), its code (`code.js`), how cards make room (`flow.js`), the tree of pages (`tree.js`), a dashboard as a file (`files.js`), the readers (`setup.js`) |
 
 A new card needs an entry in `KINDS` in `model.py`, a function in `cards.py` or `views.py`, sample data in `sample.py`, and an entry in the library of `editor.js`. The tests then try it in every size.
+
+A new model is one more line in `MODELS` in `readers.py`. Set `tested` only when somebody had it running on a real one.
 
 A new template is one more entry in `TEMPLATES` in `sample.py`, on 12 by 16 squares. The editor shows it by itself.
 

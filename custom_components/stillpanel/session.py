@@ -22,7 +22,7 @@ from . import draw, light
 from .code import Answers, CodeError, sequence
 from .coded import follows
 from .const import DOMAIN, SEEN_S, WAIT_S
-from .model import can_turn, screen_for, shown
+from .model import screen_for, shown
 from .page import State, compose, message, present
 from .viewer import Viewer
 
@@ -107,8 +107,8 @@ class Session(Viewer):
 
     @property
     def light(self) -> dict[str, Any]:
-        """Return the light settings; a browser has no light to set."""
-        return self.panel["settings"]["light"] if self.panel["device"]["kind"] != "browser" else {}
+        """Return the light settings."""
+        return self.panel["settings"]["light"]
 
     async def shine(self, changes: dict[str, Any]) -> None:
         """Change the light of this reader."""
@@ -280,7 +280,7 @@ class Session(Viewer):
             self.fresh, self.shown_name = self.fresh or settings["clear_tabs"], name
         device, position, layout, state, facts = self.panel["device"], self.layout["position"], self.layout, self.state, self.facts
         screen = screen_for(device, position)
-        former, position_turned = self.image, position == "side" and can_turn(device)
+        former, position_turned = self.image, position == "side"
 
         def work() -> tuple[Image.Image, list[draw.Area], bool]:
             with draw.LOCK:

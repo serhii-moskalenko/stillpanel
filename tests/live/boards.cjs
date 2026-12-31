@@ -12,8 +12,8 @@ const { ok, end, open, url, out } = require("./lib.cjs"), path = require("path")
   const wait = (ms) => page.waitForTimeout(ms), until = async (what, test) => { for (let i = 0; i < 60; i++) { if (await test()) return ok(what, true); await wait(100); } ok(what, false); };
   const names = () => app("ed.panel.boards.map(b => b.name).join()"), shown = () => app("ed.panel.boards.find(b => b.id === ed.panel.shown).name");
   const shot = (n) => page.screenshot({ path: path.join(out, `boards-${n}.png`) });
-  const reader = (name, w, h, dpi) => app(`app.call("package", { host: "192.168.1.10", name: arg.name, size: arg.size }).then((a) => { app.replace(a.panel); return a.panel.id; })`, { name, size: w });
-  const a = await reader("First", "6"), b = await reader("Second", "6old");
+  const reader = (name, w, h, dpi) => app(`app.call("package", { host: "192.168.1.10", name: arg.name, model: arg.model }).then((a) => { app.replace(a.panel); return a.panel.id; })`, { name, model: w });
+  const a = await reader("First", "623"), b = await reader("Second", "622");
   await app("(app.edit(arg), 0)", a); await wait(300);
   ok("a reader begins with one dashboard", (await names()) === "Main" && (await shown()) === "Main");
 
