@@ -36,9 +36,20 @@ A new card needs an entry in `KINDS` in `model.py`, a function in `cards.py` or 
 
 The app for PocketBook is built against the system library of the reader. `build.sh` downloads that library; it belongs to PocketBook and is not part of this repository.
 
+## Branches
+
+- `develop`: the work. Every change comes from a branch of its own through a pull request, with green checks. It is public, but no home gets it.
+- `main`: what is released, and the page people see on GitHub. It takes pull requests from `develop`, and from `hotfix/<name>` when a released version needs a repair while `develop` holds unfinished work. After a hotfix, merge `main` into `develop` through a pull request.
+
+Both are protected: pull requests with green checks only, merge commits only, no force push, no deletion. The checks on GitHub do not run the live tests of `tests/live`: run those yourself before the pull request.
+
 ## A new version
 
-1. Change the version in `manifest.json` and `const.py`, and write what is new in `CHANGELOG.md` under `## <version>`. If `stillpanel.c` changed, raise `APP_VERSION` there and `READER_APP` in `const.py`, build it, and say in the changes that the app must be copied again.
-2. When the checks on GitHub are green, make a release with the tag `v<version>` and the same text. The Marketplace shows it to everybody who has Stillpanel.
+1. On `develop`: change the version in `manifest.json` and `const.py`, and write what is new in `CHANGELOG.md` under `## <version>`. If `stillpanel.c` changed, raise `APP_VERSION` there and `READER_APP` in `const.py`, build it, and say in the changes that the app must be copied again.
+2. When the owner says so, make a pull request from `develop` into `main` and merge it when the checks are green.
+3. If it should be tried first, the version is `<version>-beta.1`, and the release from `main` with the tag `v<version>-beta.1` is marked as a pre-release. The changes stay under `## <version>`. Repairs go through `develop` again and come out as `-beta.2`.
+4. Make the release from `main` with the tag `v<version>` and the text of `CHANGELOG.md`. The Marketplace shows it to everybody who has Stillpanel.
+
+A version that is out is never replaced and its tag is never moved: a repair is the next version, such as 0.2.1.
 
 Do not import inside functions, and keep nothing in modules that must outlive an update: all of them but `__init__.py` are thrown away then.
