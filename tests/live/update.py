@@ -76,12 +76,20 @@ def release(version, change=None):
     shutil.rmtree(new)
 
 
-def until(version, seconds=100):
-    """Wait for a version. Returns how long it took, and what the reader heard meanwhile."""
+def editor():
+    """Return the address of the editor in the sidebar, and what is there."""
+    page = admin({"type": "get_panels"})[0]["stillpanel"]["config"]["_panel_custom"]["module_url"]
+    with urllib.request.urlopen(TOKEN["url"] + page, timeout=10) as answer:
+        return page, answer.read().decode()
+
+
+def until(version, seconds=100, but=None):
+    """Wait for a version, or for another build of it than but. Returns how long it took, and what the reader heard meanwhile."""
     begin, heard = time.time(), set()
     while time.time() - begin < seconds:
         heard.add(post("/api/stillpanel/page", {**reader, "have": 0})[0])
-        if admin({"type": "stillpanel/version"})[0].get("version") == version:
+        now = admin({"type": "stillpanel/version"})[0]
+        if now.get("version") == version and now["build"] != but:
             return time.time() - begin, heard
         time.sleep(1)
     return None, heard
@@ -100,10 +108,8 @@ check("Home Assistant was not restarted", started() == was)
 check("the reader is never told that it was removed", heard <= {200, 503}, heard)
 print(f"     after {took or 0:.0f} s")
 check("the reader and its page are still there", post("/api/stillpanel/page", {**reader, "have": 0})[0] == 200 and admin({"type": "stillpanel/get"})[0]["panels"][0]["id"] == panel["id"])
-with urllib.request.urlopen(TOKEN["url"] + "/stillpanel-files/0.1.7/app.js", timeout=10) as answer:
-    check("the new editor is served at a new address", "Dashboard editor 7" in answer.read().decode())
-panels = admin({"type": "get_panels"})[0]
-check("the sidebar opens the new editor", "0.1.7" in json.dumps(panels["stillpanel"]), panels["stillpanel"])
+first_page, text = editor()
+check("the sidebar opens the new editor at a new address", "0.1.7" in first_page and "Dashboard editor 7" in text, first_page)
 states = [one for one in admin({"type": "get_states"})[0] if one["entity_id"].startswith(("binary_sensor.hall", "select.hall", "button.hall"))]
 check("its entities are there once", len(states) == 3 and "unavailable" not in {one["state"] for one in states}, states)
 
@@ -117,4 +123,10 @@ release("0.1.9", ("hub.py", "import something_that_is_not_there", ""))
 took, _ = until("0.1.9")
 check("the repaired version is taken over", took is not None)
 check("the notice is gone", not any(one["domain"] == "stillpanel" for one in admin({"type": "repairs/list_issues"})[0]["issues"]))
+
+page, build = editor()[0], admin({"type": "stillpanel/version"})[0]["build"]
+release("0.1.9", ("frontend/app.js", "Dashboard editor 7", "Dashboard editor 8"))
+took, _ = until("0.1.9", but=build)
+check("other files under the same version are taken over too, as from the branch develop", took is not None)
+check("and the editor has a new address again", editor()[0] != page and "Dashboard editor 8" in editor()[1])
 sys.exit(failed)

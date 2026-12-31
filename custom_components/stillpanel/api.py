@@ -22,7 +22,7 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 from . import draw, sample
 from .cards import ASK, View, draw_card, needs
 from .code import CodeError, check, check_all
-from .const import READER_APP, VERSION
+from .const import BUILD, READER_APP, VERSION
 from .facts import Facts
 from .http import package, running
 from .hub import SIGNAL_CHANGED, Hub, HubError, hashed
@@ -102,6 +102,7 @@ async def get(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[str, Any
     """Return all readers and what a page can be made of."""
     return {
         "version": VERSION,
+        "build": BUILD,
         "reader_app": READER_APP,
         "panels": [describe(hub, panel_id) for panel_id in hub.panels],
         "models": [model.public() for model in MODELS.values()],
@@ -141,7 +142,7 @@ COMMANDS.append(watch)
 @command("version")
 async def version(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[str, Any]) -> Any:
     """Return what runs: an open editor asks, because an update does not reload its page."""
-    return {"version": VERSION}
+    return {"version": VERSION, "build": BUILD}
 
 
 @command("entities")

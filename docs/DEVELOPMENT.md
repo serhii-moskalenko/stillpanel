@@ -43,7 +43,7 @@ The app for PocketBook is built against the system library of the reader. `build
 
 ## Branches
 
-- `develop`: the work. Every change comes from a branch of its own through a pull request, with green checks. It is public, but no home gets it.
+- `develop`: the work. Every change comes from a branch of its own through a pull request, with green checks. People get it only as a release. The maintainer's own home runs `develop` itself: after a merge the Marketplace downloads the branch there, and Stillpanel takes it over without a restart.
 - `main`: what is released, and the page people see on GitHub. It takes pull requests from `develop`, and from `hotfix/<name>` when a released version needs a repair while `develop` holds unfinished work. After a hotfix, merge `main` into `develop` through a pull request.
 
 Both are protected: pull requests with green checks only, merge commits only, no force push, no deletion. The checks on GitHub do not run the live tests of `tests/live`: run those yourself before the pull request.
