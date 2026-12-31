@@ -119,6 +119,10 @@ Lists are the to-do lists of Home Assistant, so every list that is there works: 
 
 Report a fault or an idea in **Issues**, ask questions in **Discussions**. Pull requests are closed for now. You may fork the project and make your own version; see [PROTOCOL.md](PROTOCOL.md) if you want to write an app for another reader, and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the tests and the build.
 
+## Support
+
+Stillpanel is free. If it is useful to you, you can support its development on [GitHub Sponsors](https://github.com/sponsors/serhii-moskalenko), once or every month.
+
 ## Licence
 
 [MIT](LICENSE). The fonts Arimo and Liberation Sans are under the [SIL Open Font License](custom_components/stillpanel/fonts/OFL.txt).
