@@ -17,7 +17,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.stillpanel import light, session as session_module
 from custom_components.stillpanel.const import DOMAIN
 from custom_components.stillpanel.hub import HubError
-from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
@@ -508,3 +508,36 @@ async def test_saved_before_dashboards(hass, hass_storage):
     assert await hass.config_entries.async_setup(entry.entry_id)
     panel = entry.runtime_data.panels["old"]
     assert panel["shown"] == "main" and panel["boards"]["main"]["rev"] == 7 and len(entry.runtime_data.sessions["old"].layout["tabs"]) == 3
+
+
+async def test_new_code_without_a_restart(hass, hass_storage, entry, client, admin, monkeypatch):
+    """After an update all files but __init__.py are loaded again, pages and readers stay."""
+    import custom_components.stillpanel as loader
+
+    before = loader._own()
+    panel, ask, known = await paired(client, admin)
+    await admin("save", panel=panel["id"], layout=page_of(card("text", 0, 2, text="Hello")), rev=0)
+    waiting = asyncio.create_task(client.post(PAGE, json={**known, "have": (await ask())["seq"]}))
+    await asyncio.sleep(0.2)
+    try:
+        disk = {"manifest.json": (1, 1), "hub.py": (2, 2)}
+        monkeypatch.setattr(loader, "_marks", lambda: dict(disk))
+        monkeypatch.setattr(loader.Code, "marks", {"manifest.json": (1, 0)})
+        for _ in range(3):  # the first look finds the files, the second finds them complete
+            async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+            await hass.async_block_till_done(wait_background_tasks=True)
+        assert entry.state.name == "LOADED" and type(entry.runtime_data) is not before["custom_components.stillpanel.hub"].Hub, "it runs the new code"
+        assert type(entry.runtime_data) is loader._now("hub").Hub and loader.hub is loader._now("hub")
+        assert (await asyncio.wait_for(waiting, 5)).status in (200, 503)
+        assert (await ask())["parts"], "the reader goes on with its key"
+        assert (await admin("get"))["panels"][0]["boards"][0]["layout"]["tabs"][0]["cards"][0]["options"]["text"] == "Hello"
+        assert (await admin("version"))["version"] and hass.states.get("binary_sensor.hall_connectivity").state == "on"
+
+        good, disk["hub.py"] = loader._own(), (3, 3)
+        real = loader.importlib.import_module
+        monkeypatch.setattr(loader.importlib, "import_module", lambda name, *more: 1 / 0 if name.endswith(".hub") else real(name, *more))
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        assert loader._own() == good and (await ask())["parts"], "new code that does not load changes nothing"
+        assert ir.async_get(hass).async_get_issue(DOMAIN, "restart")
+    finally:
+        loader._put(before)

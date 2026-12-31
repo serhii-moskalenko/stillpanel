@@ -25,10 +25,16 @@ You need Home Assistant 2026.10 or later.
 
 ## Install
 
-1. In HACS open the menu, **Custom repositories**, add the address of this repository with the type **Integration**, and download **Stillpanel**. Or copy `custom_components/stillpanel` into the `custom_components` folder of your configuration.
-2. Restart Home Assistant.
+1. Open **Settings → Marketplace** (HACS in Home Assistant before 2026.11), then **Custom repositories** in its menu. Add `https://github.com/serhii-moskalenko/stillpanel` with the type **Integration**, and download **Stillpanel**. Or copy `custom_components/stillpanel` into the `custom_components` folder of your configuration.
+2. When Home Assistant asks for a restart, restart it.
 3. **Settings → Devices & services → Add integration → Stillpanel**.
 4. Open **Stillpanel** in the sidebar and press **Add a reader**.
+
+### Updates
+
+A new version appears under **Settings → Updates** with its list of changes. After **Update** Stillpanel takes the new version over by itself within about a minute; dashboards, readers and settings stay. **You need no restart.** The Marketplace still shows "restart required", because it does so for every integration: you can ignore it. If a version does need a restart, Stillpanel itself says so under **Settings → Repairs**, and the former version goes on until then.
+
+The app on a PocketBook is not updated this way. Most changes do not need a new one, as Home Assistant draws the pages. When a version brings a new app, its list of changes says so: download it under **Readers** and copy it by cable.
 
 ### PocketBook
 

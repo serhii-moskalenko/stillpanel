@@ -70,5 +70,11 @@
     "not_possible": {
       "message": "{reason}"
     }
+  },
+  "issues": {
+    "restart": {
+      "title": "Stillpanel needs a restart",
+      "description": "The new version of Stillpanel could not be taken over while Home Assistant runs. The panels go on with the former version until you restart Home Assistant."
+    }
   }
 }

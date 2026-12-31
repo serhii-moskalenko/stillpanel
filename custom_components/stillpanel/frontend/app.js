@@ -8,7 +8,7 @@ class StillpanelApp extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" }).innerHTML = `<style>${STYLE}</style>
-<header class="app"><button type="button" class="ico" id="menu" aria-label="Menu" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1>Stillpanel</h1><span class="seg" role="group" aria-label="View">${btn("view|editor", "Dashboard editor", "", 'aria-pressed="false"')}${btn("view|setup", "Readers", "", 'aria-pressed="true"')}</span></header>
+<header class="app"><button type="button" class="ico" id="menu" aria-label="Menu" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1>Stillpanel</h1><button type="button" class="btn pri" id="fresh" data-a="fresh" hidden>Updated: load the new editor</button><span class="seg" role="group" aria-label="View">${btn("view|editor", "Dashboard editor", "", 'aria-pressed="false"')}${btn("view|setup", "Readers", "", 'aria-pressed="true"')}</span></header>
 <div id="editor" hidden></div><div id="setup"></div><div class="sheet" id="sheet" hidden></div><div class="toast" id="toast" role="status" hidden></div>`;
     this.view = "setup";
     this.info = null;
@@ -150,6 +150,9 @@ class StillpanelApp extends HTMLElement {
 
   tick() {
     if (document.hidden) return;
+    this.call("version")
+      .then(({ version }) => (this.shadowRoot.querySelector("#fresh").hidden = version === this.info.version))
+      .catch(() => {}); /* it is away for a moment */
     if (this.view === "editor") this.editor.tick();
     else this.setup.tick();
   }
@@ -239,6 +242,7 @@ class StillpanelApp extends HTMLElement {
       if (b.matches(".rm") && e.detail && this.editor.began !== b.dataset.a) return; /* it came under the finger only now, with the tap that selected its card */
       const [name, ...r] = b.dataset.a.split("|");
       if (name === "view") this.show(r[0]);
+      else if (name === "fresh") location.reload();
       else if (name === "again" && !this.info) this.start();
       else now.act(name, ...r);
     }

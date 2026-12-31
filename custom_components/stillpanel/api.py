@@ -134,6 +134,12 @@ def watch(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: 
 COMMANDS.append(watch)
 
 
+@command("version")
+async def version(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[str, Any]) -> Any:
+    """Return what runs: an open editor asks, because an update does not reload its page."""
+    return {"version": VERSION}
+
+
 @command("entities")
 async def entities(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[str, Any]) -> Any:
     """Return the devices and rooms to choose from."""

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (not released yet)
+## 0.1.0
 
 The first version.
 
@@ -17,6 +17,7 @@ The first version.
 - Several dashboards for every reader: save, copy, also to another reader, and change them from the editor, on the reader or from an automation.
 - Readers: an app for PocketBook, and a page for anything with a browser.
 - A PocketBook whose Wi-Fi hangs switches it off and on by itself, with growing pauses. The page stays for half a minute with a note at the top, a touch that never left is tried once more, and `log.dat` tells how long each gap was and how full the battery was.
+- Updates without a restart of Home Assistant: a new version is taken over within a minute. One that cannot be loaded changes nothing.
 - Changes redraw only their part of the screen. A full refresh clears the screen once an hour and, if you want, when you change the tab.
 - Unlocking a door and opening a gate or a garage asks first, or asks for a PIN.
 - Front light of a PocketBook: left alone, fixed, or by the sun.
