@@ -185,8 +185,8 @@ class Hub:
         panel, device = session.panel, session.panel["device"]
         told = {key: _words(raw, key, most) for key, most in (("app", 20), ("firmware", 40), ("model", 60))}
         found = find(told["model"])
-        if told["model"]:
-            told["model"] = found.title if found else f"PocketBook {told['model'].removeprefix('PocketBook').strip()}".strip()
+        if told["model"]:  # one that does not know itself says 901: the chosen model stays
+            told["model"] = found.title if found else "" if find(device["model"]) else f"PocketBook {told['model'].removeprefix('PocketBook').strip()}".strip()
         if fresh := {key: value for key, value in told.items() if value and value != device.get(key)}:
             device.update(fresh)
             self._register(panel_id)

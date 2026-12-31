@@ -186,6 +186,8 @@ async def test_models(hass, entry, client, admin):
     assert now["device"]["inches"] == 10.3 and now["device"]["model"] == "PocketBook 1040 InkPad X" and now["device"]["firmware"] == "U1040.6.8.1" and now["other_size"] is None
     device = next(one for one in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id) if one.name == "Hall")
     assert (device.model, device.sw_version) == ("PocketBook 1040 InkPad X", "0.2.0")
+    assert (await client.post(PAGE, json={**ask, "model": "PocketBook 901"})).status == 200
+    assert entry.runtime_data.panels[now["id"]]["device"]["model"] == "PocketBook 1040 InkPad X", "a reader that does not know itself"
     await admin("save", panel=now["id"], layout=page_of(), rev=0)
     assert (await client.post(PAGE, json={**ask, "model": "623", "width": 758, "height": 1024})).status == 200
     now = next(panel for panel in (await admin("get"))["panels"] if panel["name"] == "Hall")

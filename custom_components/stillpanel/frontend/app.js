@@ -151,9 +151,9 @@ class StillpanelApp extends HTMLElement {
   tick() {
     if (document.hidden) return;
     this.call("version")
-      .then(({ version }) => {
+      .then(({ version, build }) => {
         const el = this.shadowRoot.querySelector("#fresh"),
-          same = version === this.info.version;
+          same = version === this.info.version && build === this.info.build;
         if (el.hidden && !same) this.say("Stillpanel was updated. Save your changes, then press Reload.");
         el.hidden = same;
       })
