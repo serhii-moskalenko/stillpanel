@@ -126,7 +126,9 @@ const APP = "stillpanel-app ";
   await page.waitForTimeout(400); await act("save"); await until("two editors: a question", () => el('[data-a="mine"]').count()); await act("mine"); await until("mine is saved", async () => !(await app("ed.dirty()")));
 
   /* settings, PIN, removal */
-  await act("view|setup"); await until("what the reader shows", () => el("[data-shot] img").count()); await page.waitForTimeout(500); await page.screenshot({ path: out + "/e7-readers.png", fullPage: true });
+  await act("view|setup"); await until("what the reader shows", () => el("[data-shot] img").count()); await page.waitForTimeout(1600);
+  ok("the green dot stays beside its word", await el(".dot.ok").first().evaluate((d) => { const a = d.getBoundingClientRect(), b = d.parentElement.getBoundingClientRect(); return a.width === 10 && a.top >= b.top && a.bottom <= b.bottom && getComputedStyle(d).opacity === "1"; }));
+  await page.screenshot({ path: out + "/e7-readers.png", fullPage: true });
   const id = await app("app.info.panels[0].id");
   await act(`set|${id}|guard|pin`); await el("#s-pin").fill("12"); await act("savepin"); await until("a short PIN is refused", () => el(".err").textContent()); await el("#s-pin").fill("2580"); await act("savepin");
   await until("the PIN is on", () => app("app.info.panels[0].settings.guard === 'pin' && app.info.panels[0].has_pin"));
