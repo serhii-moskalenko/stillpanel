@@ -9,11 +9,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: The tag, the manifest and the code name the same version
         env:
           TAG: ${{ github.event.release.tag_name }}
+          BETA: ${{ github.event.release.prerelease }}
         run: |
           grep -q "\"version\": \"${TAG#v}\"" custom_components/stillpanel/manifest.json
           grep -q "^VERSION.*\"${TAG#v}\"" custom_components/stillpanel/const.py
-          grep -q "^## ${TAG#v}" CHANGELOG.md
+          version=${TAG#v}
+          grep -qxF "## ${version%%-*}" CHANGELOG.md
+          case "$TAG" in *-*) test "$BETA" = true ;; *) test "$BETA" = false ;; esac
+          git merge-base --is-ancestor HEAD origin/main
           if grep -rnE '[@/]OWNER' custom_components .github/ISSUE_TEMPLATE; then exit 1; fi
