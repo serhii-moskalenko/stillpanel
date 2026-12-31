@@ -8,7 +8,7 @@ class StillpanelApp extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" }).innerHTML = `<style>${STYLE}</style>
-<header class="app"><button type="button" class="ico" id="menu" aria-label="Menu" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1>Stillpanel</h1><button type="button" class="btn pri" id="fresh" data-a="fresh" hidden>Updated: load the new editor</button><span class="seg" role="group" aria-label="View">${btn("view|editor", "Dashboard editor", "", 'aria-pressed="false"')}${btn("view|setup", "Readers", "", 'aria-pressed="true"')}</span></header>
+<header class="app"><button type="button" class="ico" id="menu" aria-label="Menu" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1>Stillpanel</h1><button type="button" class="btn pri" id="fresh" data-a="fresh" title="Stillpanel was updated: load the new editor" hidden>Reload</button><span class="seg" role="group" aria-label="View">${btn("view|editor", "Dashboard editor", "", 'aria-pressed="false"')}${btn("view|setup", "Readers", "", 'aria-pressed="true"')}</span></header>
 <div id="editor" hidden></div><div id="setup"></div><div class="sheet" id="sheet" hidden></div><div class="toast" id="toast" role="status" hidden></div>`;
     this.view = "setup";
     this.info = null;
@@ -151,7 +151,12 @@ class StillpanelApp extends HTMLElement {
   tick() {
     if (document.hidden) return;
     this.call("version")
-      .then(({ version }) => (this.shadowRoot.querySelector("#fresh").hidden = version === this.info.version))
+      .then(({ version }) => {
+        const el = this.shadowRoot.querySelector("#fresh"),
+          same = version === this.info.version;
+        if (el.hidden && !same) this.say("Stillpanel was updated. Save your changes, then press Reload.");
+        el.hidden = same;
+      })
       .catch(() => {}); /* it is away for a moment */
     if (this.view === "editor") this.editor.tick();
     else this.setup.tick();
