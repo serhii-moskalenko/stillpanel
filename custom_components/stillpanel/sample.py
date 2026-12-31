@@ -97,12 +97,17 @@ def card(kind: str, w: int = 1, h: int = 1, **options: Any) -> dict[str, Any]:
 
 
 
+def stand_in(one: dict[str, Any], nth: int = 0) -> dict[str, Any]:
+    """Return a card that has no device yet with one of the made-up home. nth: which of the lamps of a page it is."""
+    like = card(one["kind"], one["w"], one["h"], **{key: value for key, value in one["options"].items() if value != ""})
+    return {**one, "options": like["options"], "entities": ["light.floor"] if one["kind"] == "light" and nth % 2 else like["entities"]}
+
 
 def _put(kind: str, x: int, y: int, w: int, h: int, **options: Any) -> dict[str, Any]:
     return {"kind": kind, "x": x, "y": y, "w": w, "h": h, "options": options}
 
 
-EXAMPLES: tuple[dict[str, Any], ...] = (
+TEMPLATES: tuple[dict[str, Any], ...] = (
     {
         "name": "Hallway",
         "hint": "Three tabs: rooms, lists, weather",
@@ -126,11 +131,11 @@ EXAMPLES: tuple[dict[str, Any], ...] = (
         ],
     },
 )  # fmt: skip
-"""Whole pages to begin with, on the 12 by 16 squares of a 6-inch reader. Every card asks for its device."""
+"""Whole pages to begin with, on the 12 by 16 squares of a 6-inch reader. Every card asks for its device. A new template is one more entry here."""
 
 
 def filled(tabs: list[dict[str, Any]]) -> dict[str, Any]:
-    """Return an example as a layout that shows the made-up home."""
+    """Return a template as a layout that shows the made-up home."""
     out = []
     for i, tab in enumerate(tabs):
         cards = [{**card(one["kind"], one["w"], one["h"], **one["options"]), "x": one["x"], "y": one["y"], "id": f"{i}-{n}"} for n, one in enumerate(tab["cards"])]

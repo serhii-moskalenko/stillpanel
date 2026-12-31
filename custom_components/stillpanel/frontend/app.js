@@ -229,6 +229,10 @@ class StillpanelApp extends HTMLElement {
   }
 
   click(e) {
+    if (this.editor?.swallow) {
+      this.editor.swallow = false;
+      return;
+    }
     const menu = e.target.closest("#menu"),
       link = e.target.closest("[data-nav]"),
       b = e.target.closest("[data-a]"),
@@ -240,10 +244,6 @@ class StillpanelApp extends HTMLElement {
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
     } else if (e.target.id === "sheet") now.act("close");
     else if (b && !b.disabled) {
-      if (this.editor?.swallow) {
-        this.editor.swallow = false;
-        return;
-      }
       if (b.matches(".rm") && e.detail && this.editor.began !== b.dataset.a) return; /* it came under the finger only now, with the tap that selected its card */
       const [name, ...r] = b.dataset.a.split("|");
       if (name === "view") this.show(r[0]);

@@ -81,9 +81,9 @@ const APP = "stillpanel-app ";
   await tap(3, 0); await until("the section is chosen", async () => /Section/.test(await el("#side h3").first().textContent()));
   await el("#f-title").fill("Outside"); ok("the title changes", (await cards()).find((x) => x.id && x.kind === "section").options.title === "Outside");
 
-  /* the example, tabs, bar */
-  await act("examples"); await act("example|0"); ok("three tabs", (await app("ed.doc.tabs.length")) === 3);
-  await act("bar|top"); await act("labels|icon"); await until("the bar is at the top", () => el(".tb.top").count()); await act("bar|bottom"); await act("labels|both");
+  /* the template, tabs, bar */
+  await act("templates"); await act("template|0"); ok("three tabs", (await app("ed.doc.tabs.length")) === 3);
+  await app("(ed.sel = null, ed.draw())"); await act("bar|top"); await act("labels|icon"); await until("the bar is at the top", () => el(".tb.top").count()); await act("bar|bottom"); await act("labels|both");
   await act("newtab"); await el("#t-name").fill("Doors"); await act("icons|t"); await act("icon|door"); ok("a new tab with name and icon", (await app("ed.tab.name + ed.tab.icon")) === "Doorsdoor");
   for (const id of ["lock.front_door", "cover.garage_door", "todo.shopping", "climate.hvac"]) await app("ed.act('libdev', a)", id);
   ok("four cards of devices", (await cards()).map((x) => x.kind).join() === "lock,cover,list,climate", JSON.stringify(await cards()));

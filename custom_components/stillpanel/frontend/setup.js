@@ -70,7 +70,7 @@ export class Setup {
       this.panels.length
         ? this.panels.map((p) => this.reader(p)).join("")
         : `<div class="card empty">${ic("reader", 56)}<h2>No reader yet</h2><p class="mut">Take an e-ink reader or an old tablet, connect it here, then make its page in the editor.</p>${btn("add", "Add a reader", "pri")}</div>`
-    }<p class="mut">Stillpanel ${esc(this.app.info.version)}. A reader has no access to Home Assistant: its key opens only its own page, and only in your home network.</p></div>`;
+    }<p class="mut">Stillpanel ${esc(this.app.info.version)}. A reader has no access to Home Assistant: its key opens only its own page, and only in your home network.</p><p class="mut">Stillpanel is free. Support it: <a href="https://github.com/sponsors/serhii-moskalenko" target="_blank" rel="noopener noreferrer">GitHub Sponsors</a> · <a href="https://ko-fi.com/stillpanel" target="_blank" rel="noopener noreferrer">Ko-fi</a></p></div>`;
     this.box.scrollTop = scroll;
     this.drawSheet();
   }

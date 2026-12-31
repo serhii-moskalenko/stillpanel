@@ -17,7 +17,7 @@ const { ok, end, open, url, out } = require("./lib.cjs"), path = require("path")
   await app("(app.edit(arg), 0)", a); await wait(300);
   ok("a reader begins with one dashboard", (await names()) === "Main" && (await shown()) === "Main");
 
-  await act("examples"); await act("example|0"); await wait(200); await act("save"); await until("Main is saved", async () => !(await app("ed.dirty()")));
+  await act("templates"); await act("template|0"); await wait(200); await act("save"); await until("Main is saved", async () => !(await app("ed.dirty()")));
   const cards = await app("ed.doc.tabs.flatMap(t => t.cards).length");
   await act("boards"); await act(`bcopy|${await app("ed.panel.board")}`); await el("#b-name").fill("Night");
   await app("(ed.draw(), 0)"); ok("a typed name outlives news", (await el("#b-name").inputValue()) === "Night");
