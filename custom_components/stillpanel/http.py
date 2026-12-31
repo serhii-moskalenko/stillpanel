@@ -1,8 +1,7 @@
-"""What a reader talks to: pairing, its page and its touches (PROTOCOL.md). Only from the home network."""
+"""What a reader talks to: its page and its touches (PROTOCOL.md). Only from the home network."""
 
 from __future__ import annotations
 
-import base64
 import io
 from ipaddress import ip_address
 import json
@@ -18,7 +17,7 @@ from homeassistant.helpers.network import is_cloud_connection
 from homeassistant.util.network import is_local
 
 from . import draw
-from .const import DOMAIN, READER_PAGE
+from .const import DOMAIN
 from .hub import Hub, HubError, hashed
 from .session import Gone
 
@@ -59,24 +58,6 @@ async def _question(request: web.Request) -> dict[str, Any]:
     return raw
 
 
-class HelloView(HomeAssistantView):
-    """A reader that is not connected yet asks for a code."""
-
-    url = "/api/stillpanel/hello"
-    name = "api:stillpanel:hello"
-    requires_auth = False
-
-    async def post(self, request: web.Request) -> web.Response:
-        """Answer {"code"} while it waits, {"panel"} once it is connected, and {"key"} when it brought none."""
-        raw = await _question(request)
-        if (hub := running(request.app[KEY_HASS])) is None:
-            raise web.HTTPServiceUnavailable
-        try:
-            return self.json(hub.hello(raw, request.remote or ""))
-        except HubError as err:
-            raise (web.HTTPTooManyRequests if str(err) == "busy" else web.HTTPBadRequest) from err
-
-
 class PageView(HomeAssistantView):
     """A connected reader asks for its page, or says what was touched."""
 
@@ -91,7 +72,7 @@ class PageView(HomeAssistantView):
             raise web.HTTPServiceUnavailable
         panel_id, key = raw.get("panel"), raw.get("key")
         session = hub.allowed(panel_id, key) if isinstance(panel_id, str) and isinstance(key, str) else None
-        if session is None:
+        if session is None or raw.get("format") != "frame":  # without a format: a browser of 0.1.0
             raise web.HTTPGone
         try:
             await hub.heard(session, raw, panel_id)
@@ -102,29 +83,14 @@ class PageView(HomeAssistantView):
             answer = await session.answer(have if type(have) is int else 0, touch if isinstance(touch, str) else None, hashed(key), raw.get("now") is True)
         except Gone as err:
             raise web.HTTPGone from err
-        coded = await hub.hass.async_add_executor_job(frame if raw.get("format") == "frame" else _as_json, answer)
+        coded = await hub.hass.async_add_executor_job(frame, answer)
         if hub.allowed(panel_id, key) is None:
             raise web.HTTPGone
-        if isinstance(coded, bytes):
-            return web.Response(body=coded, content_type="application/octet-stream")
-        return web.Response(text=coded, content_type="application/json", headers={"Cache-Control": "no-store"})
-
-
-def _as_json(answer: dict[str, Any]) -> str:
-    """The answer for a browser: pictures as PNG in base64."""
-    areas = answer["areas"]
-    return json.dumps(
-        {
-            **answer,
-            "areas": None if areas is None else [[a.id, a.x, a.y, a.w, a.h, a.r, int(a.press)] for a in areas],
-            "parts": [[x, y, w, h, base64.b64encode(draw.png(image)).decode()] for x, y, w, h, image in answer["parts"]],
-        },
-        separators=(",", ":"),
-    )
+        return web.Response(body=coded, content_type="application/octet-stream")
 
 
 def frame(answer: dict[str, Any]) -> bytes:
-    """The answer for an app in C: lines of text, an empty line, then the packed pictures."""
+    """The answer: lines of text, an empty line, then the packed pictures."""
     lines = ["stillpanel 1", f"seq {answer['seq']}", "light {} {}".format(*answer["light"]), f"refresh {'full' if answer['full'] else 'part'}"]
     if answer.get("replaced"):
         lines.append("replaced")
@@ -136,16 +102,28 @@ def frame(answer: dict[str, Any]) -> bytes:
     return ("\n".join(lines) + "\n\n").encode() + b"".join(part[4] for part in packed)
 
 
-class ReaderView(HomeAssistantView):
-    """The page that a browser opens to become a panel."""
+class HelloView(HomeAssistantView):
+    """Browsers were readers in 0.1.0. __init__.py still opens their two addresses, and changing that needs a restart."""
 
-    url = READER_PAGE
+    url = "/api/stillpanel/hello"
+    name = "api:stillpanel:hello"
+    requires_auth = False
+
+    async def post(self, request: web.Request) -> web.Response:
+        """Say that this is over."""
+        raise web.HTTPGone
+
+
+class ReaderView(HomeAssistantView):
+    """See HelloView."""
+
+    url = "/stillpanel-reader"
     name = "stillpanel:reader"
     requires_auth = False
 
-    async def get(self, request: web.Request) -> web.FileResponse:
-        """Return the page. It holds nothing of the home."""
-        return web.FileResponse(HERE / "frontend" / "reader.html", headers={"Cache-Control": "no-cache"})
+    async def get(self, request: web.Request) -> web.Response:
+        """Say that this is over."""
+        raise web.HTTPGone(text="Stillpanel no longer runs in a browser. It has an app for PocketBook.")
 
 
 def package(host: str, port: int, panel: str, key: str) -> bytes:

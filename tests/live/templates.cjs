@@ -11,7 +11,7 @@ const helpers = (page) => {
 (async () => {
   const { browser, page, errors } = await open({ width: 1440, height: 940 }), { el, app, until, load, wait, act, left, pics } = helpers(page);
   await load();
-  const id = await app("app.call('package', {name: 'Hallway', host: '127.0.0.1'}).then(r => (app.replace(r.panel), app.edit(r.panel.id), r.panel.id))");
+  const id = await app("app.call('package', {name: 'Hallway', model: '623', host: '127.0.0.1'}).then(r => (app.replace(r.panel), app.edit(r.panel.id), r.panel.id))");
   ok("no yellow bar on an empty page", !(await el("#todo").isVisible()));
   await page.screenshot({ path: out + "/t-start.png" });
   await el(".start .pri").click(); await until("three templates", async () => (await el(".ex").count()) === 3); await wait(200); await page.screenshot({ path: out + "/t-list.png" });

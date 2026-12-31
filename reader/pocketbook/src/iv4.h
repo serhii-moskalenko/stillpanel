@@ -32,6 +32,7 @@ void CloseApp();
 int ScreenWidth();
 int ScreenHeight();
 char *GetDeviceModel();
+char *GetSoftwareVersion();
 void ClearScreen();
 void FillArea(int x, int y, int w, int h, int color);
 void DrawPixel(int x, int y, int color);

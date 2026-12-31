@@ -1,8 +1,8 @@
 /* Nothing that somebody made in the editor gets lost: saving, drafts, two editors, other squares, a restart of Home Assistant. */
-const { execFileSync } = require("child_process"), { open, ok, end, url, container } = require("./lib.cjs");
+const { execFileSync } = require("child_process"), { open, ok, end, url, container } = require("./lib.cjs"), { connect, keyOf } = require("./reader.cjs");
 const APP = "stillpanel-app ";
 (async () => {
-  const { browser, page, errors } = await open(), reader = await browser.newPage({ viewport: { width: 758, height: 1024 } });
+  const { browser, page, errors } = await open();
   const el = (s) => page.locator(APP + s), act = (a) => el(`[data-a="${a}"]:visible`).first().click(), wait = (ms) => page.waitForTimeout(ms);
   const app = (run, arg) => page.evaluate(([r, a]) => { const find = (n) => { for (const x of n.querySelectorAll("*")) { if (x.localName === "stillpanel-app") return x; const y = x.shadowRoot && find(x.shadowRoot); if (y) return y; } }; if (!window.__app?.isConnected) window.__app = find(document); return new Function("app", "ed", "a", "return " + r)(window.__app, window.__app.editor, a); }, [run, arg]);
   const until = async (what, run, ms = 6000) => { const stop = Date.now() + ms; let v; while (Date.now() < stop) { try { v = await run(); } catch { v = false; } if (v) break; await wait(100); } ok(what, v); return v; };
@@ -11,14 +11,14 @@ const APP = "stillpanel-app ";
   const texts = () => app("ed.tab.cards.map(c => c.options.text).join()");
 
   await load();
-  const id = await app("app.call('package', {name: 'Work', host: '127.0.0.1'}).then(r => (app.replace(r.panel), app.edit(r.panel.id), r.panel.id))");
+  const id = await app("app.call('package', {model: '623', name: 'Work', host: '127.0.0.1'}).then(r => (app.replace(r.panel), app.edit(r.panel.id), r.panel.id))");
   await until("its page is open", () => app("ed.panel.name === 'Work'"));
 
   await put(0, "one");
   await app("(app.was = app.call.bind(app), app.call = async (n, d) => { if (n === 'save') await new Promise(r => setTimeout(r, 700)); return app.was(n, d); }, 0)");
   await act("save"); await wait(200); await put(3, "two"); await act("save"); await wait(1500);
   ok("work done while it saves stays, not saved yet", (await texts()) === "one,two" && (await app("ed.dirty()")) && (await app("ed.panel.rev")) === 1, await texts());
-  const other = await app("app.call('package', {name: 'Other', host: '127.0.0.1'}).then(r => (app.replace(r.panel), r.panel.id))");
+  const other = await app("app.call('package', {model: '623', name: 'Other', host: '127.0.0.1'}).then(r => (app.replace(r.panel), r.panel.id))");
   await act("save"); await wait(100); await put(9, "three"); await el("#which").selectOption(other); await wait(1300);
   ok("saving one reader does not pull somebody back from another", (await app("ed.panel.id")) === other);
   await app("(app.call = app.was, app.edit(a), 0)", id); await wait(300);
@@ -60,13 +60,12 @@ const APP = "stillpanel-app ";
   await load(); ok("the list is open again after a reload", (await app("app.view")) === "setup");
 
   /* Home Assistant goes away and comes back while a reader waits */
-  await reader.goto(url + "/stillpanel-reader"); await reader.waitForSelector("#words i"); const code = await reader.textContent("#words i");
-  await app("app.call('pair', {code: a, name: 'Glass'}).then(() => 0)", code); await until("a reader is connected", () => app("app.info.panels.some(p => p.name === 'Glass' && p.online)"), 9000);
+  const glass = await app("app.call('package', {name: 'Glass', model: '623', host: '192.168.1.10'}).then(r => [r.panel.id, r.zip])"), reader = connect(url, glass[0], keyOf(Buffer.from(glass[1], "base64"))); await until("a reader is connected", () => app("app.info.panels.some(p => p.name === 'Glass' && p.online)"), 9000);
   await wait(1500); const begun = Date.now(); execFileSync("docker", ["stop", "-t", "30", container]); const took = Date.now() - begun;
   ok("a waiting reader does not hold up the end of Home Assistant", took < 9000 && execFileSync("docker", ["inspect", container, "--format", "{{.State.ExitCode}}"]).toString().trim() === "0", `${took} ms`);
   execFileSync("docker", ["start", container]);
   await until("the reader finds back by itself", () => app("app.call('get').then(r => r.panels.some(p => p.name === 'Glass' && p.online))"), 60000);
   await app("app.call('change', {panel: a, changes: {name: 'After'}}).then(() => 0)", id);
   await until("the open editor gets news again", () => app("app.info.panels.some(p => p.name === 'After')"), 8000);
-  const lines = errors.filter((e) => !/WebSocket|ERR_|502|connect|frontend_latest/i.test(e)); ok("no errors", !lines.length, JSON.stringify(lines)); await browser.close(); end();
+  const lines = errors.filter((e) => !/WebSocket|ERR_|502|connect|frontend_latest/i.test(e)); ok("no errors", !lines.length, JSON.stringify(lines)); reader.stop(); await browser.close(); end();
 })().catch((e) => { console.log("FAILED", e.message.slice(0, 1200)); process.exit(1); });

@@ -8,7 +8,7 @@ body:
     validations: {required: true}
   - type: dropdown
     id: state
-    attributes: {label: How does it go, options: [It works, Its browser shows the page with faults, Its browser does not show the page, It has no browser, The PocketBook app does not start]}
+    attributes: {label: How does it go, options: [It works, It works with faults, The app does not start, My model is not in the list]}
     validations: {required: true}
   - type: textarea
     id: more

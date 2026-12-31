@@ -162,9 +162,8 @@ class StillpanelApp extends HTMLElement {
     else this.setup.tick();
   }
 
-  news({ panels, waiting }) {
+  news({ panels }) {
     this.info.panels = panels;
-    this.info.waiting = waiting;
     const mine = panels.find((p) => p.id === this.editor.panel?.id);
     if (mine) this.editor.news(mine);
     else if (this.editor.panel) this.gone(this.editor.panel.id);

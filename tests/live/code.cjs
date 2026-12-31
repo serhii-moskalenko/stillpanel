@@ -50,7 +50,7 @@ windows:
   const el = (s) => page.locator("stillpanel-app").locator(s), act = (a) => el(`[data-a="${a}"]:visible`).first().click();
   const wait = (ms) => page.waitForTimeout(ms), until = async (what, test) => { for (let i = 0; i < 80; i++) { if (await test()) return ok(what, true); await wait(100); } ok(what, false); };
   const shot = (n) => page.screenshot({ path: path.join(out, `code-${n}.png`) }), saved = () => app("!ed.dirty()"), toast = () => app("app.shadowRoot.querySelector('#toast').textContent");
-  const reader = (name) => app(`app.call("package", { host: "192.168.1.10", name: arg, size: "6" }).then((a) => { app.replace(a.panel); return a.panel.id; })`, name);
+  const reader = (name) => app(`app.call("package", { host: "192.168.1.10", name: arg, model: "623" }).then((a) => { app.replace(a.panel); return a.panel.id; })`, name);
   const a = await reader("Coder"), b = await reader("Other");
   await app("(app.edit(arg), 0)", a); await wait(300);
 

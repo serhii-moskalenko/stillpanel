@@ -204,7 +204,7 @@ def touch():
     out, code, log, err = run([*READY, "save /tmp/one", LAMP, "save /tmp/two", "pump 6 20", "tap 700 900", "tap 100 330", "tap 340 330"], server.port)
     check("clean exit", code == 0 and not err, err)
     check("nothing is drawn outside the screen", "OUTSIDE" not in out, out)
-    check("the question is complete", server.heads[0].startswith("POST /api/stillpanel/page HTTP/1.1\r\nHost: 127.0.0.1") and server.asked[0] == {"panel": "ab12cd34", "key": KEY, "format": "frame", "app": "0.1.0", "model": "Stub 623", "width": W, "height": H, "battery": 87, "charging": True, "have": 0}, server.asked[0])
+    check("the question is complete", server.heads[0].startswith("POST /api/stillpanel/page HTTP/1.1\r\nHost: 127.0.0.1") and server.asked[0] == {"panel": "ab12cd34", "key": KEY, "format": "frame", "app": "0.2.0", "model": "Stub 623", "firmware": "W623.4.4.614", "width": W, "height": H, "battery": 87, "charging": True, "have": 0}, server.asked[0])
     check("the first page is drawn as it was sent", same("/tmp/one", picture(), 0) and updates(after(out, READY[0]))[-1] == "FullUpdate", out)
     check("a touch sends the id of its place; beside the places nothing is sent", server.touches() == ["a1", "b2", "c3"], server.touches())
     check("the button turns black at once and is not drawn a second time", updates(after(out, LAMP)) == ["PartialUpdateBW 20 20 300 100"] and same("/tmp/two", picture(on=True)), after(out, LAMP))

@@ -11,7 +11,7 @@ exports.url = token.url; exports.container = `stillpanel-test-${new URL(token.ur
 exports.open = async (size = { width: 1440, height: 900 }, more = {}) => {
   const browser = await chromium.launch({ channel: "chrome" });
   const context = await browser.newContext({ viewport: size, ...more });
-  await context.addInitScript((t) => { if (location.pathname !== "/stillpanel-reader") localStorage.setItem("hassTokens", JSON.stringify(t)); }, { hassUrl: token.url, clientId: token.client, access_token: token.access_token, refresh_token: token.refresh_token, expires_in: token.expires_in, token_type: "Bearer", expires: Date.now() + 1000 * token.expires_in });
+  await context.addInitScript((t) => { localStorage.setItem("hassTokens", JSON.stringify(t)); }, { hassUrl: token.url, clientId: token.client, access_token: token.access_token, refresh_token: token.refresh_token, expires_in: token.expires_in, token_type: "Bearer", expires: Date.now() + 1000 * token.expires_in });
   context.setDefaultTimeout(8000);
   const page = await context.newPage(), errors = [];
   page.on("pageerror", (e) => errors.push(e.message));

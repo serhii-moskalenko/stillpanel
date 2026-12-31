@@ -18,10 +18,10 @@ class Battery(ReaderEntity, SensorEntity):
 
     @property
     def native_value(self) -> int | None:
-        """Return the charge; a browser does not tell it."""
+        """Return the charge."""
         return self.session.battery if self.session else None
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: StillpanelEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    """Add one for every reader that is not a browser."""
-    add_for_all(hass, entry, async_add_entities, lambda hub, panel_id: [Battery(hub, panel_id)] if hub.panels[panel_id]["device"]["kind"] != "browser" else [])
+    """Add one for every reader."""
+    add_for_all(hass, entry, async_add_entities, lambda hub, panel_id: [Battery(hub, panel_id)])

@@ -62,7 +62,7 @@ tabs:
     return T;
   };
   const m = await start(page), { app, el, wait, act, put, drag, is, shot } = m;
-  const id = await app(`app.call("package", { host: "192.168.1.10", name: "Mover", size: "6" }).then((a) => { app.replace(a.panel); return a.panel.id; })`);
+  const id = await app(`app.call("package", { host: "192.168.1.10", name: "Mover", model: "623" }).then((a) => { app.replace(a.panel); return a.panel.id; })`);
   await app("(app.edit(arg), 0)", id); await wait(400);
 
   /* others make room */

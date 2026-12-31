@@ -6,6 +6,7 @@ import base64
 from collections.abc import Awaitable, Callable
 from functools import wraps
 from ipaddress import IPv4Address
+from math import hypot
 from pathlib import Path
 import secrets
 from typing import Any
@@ -21,12 +22,13 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 from . import draw, sample
 from .cards import ASK, View, draw_card, needs
 from .code import CodeError, check, check_all
-from .const import READER_APP, READER_PAGE, VERSION
+from .const import READER_APP, VERSION
 from .facts import Facts
 from .http import package, running
 from .hub import SIGNAL_CHANGED, Hub, HubError, hashed
 from .icons import CHOICE, ICONS
-from .model import BAR, GAP, GROUPS, KINDS, PAGES, TABS, LayoutError, Screen, bar_of, can_turn, clean_layout, has_code, place_of, screen_for, shown
+from .model import BAR, GAP, GROUPS, KINDS, PAGES, TABS, LayoutError, Screen, bar_of, clean_layout, has_code, place_of, screen_for, shown
+from .readers import MODELS, NO_TOUCH, find
 from . import text as texts
 from .page import State, cards_of, compose, in_time, names, present
 from .trial import Trial
@@ -66,7 +68,7 @@ def picture(image: Any) -> str:
 def _grids(device: dict[str, Any]) -> dict[str, Any]:
     """The squares of a device for every position and bar, so that the editor need not know the rules."""
     out = {}
-    for position in ("up", "side") if can_turn(device) else ("up",):
+    for position in ("up", "side"):
         screen = screen_for(device, position)
         width, height = screen.size
         out[position] = {"width": width, "height": height, "columns": screen.grid[0], "rows": screen.grid[1], "areas": {str(bar).lower(): screen.area(bar) for bar in (None, "bottom", "top")}}
@@ -80,7 +82,8 @@ def describe(hub: Hub, panel_id: str) -> dict[str, Any]:
     return {
         "id": panel_id,
         "name": panel["name"],
-        "device": {**device, "inches": round((device["width"] ** 2 + device["height"] ** 2) ** 0.5 / device["dpi"], 1), "turns": can_turn(device)},
+        "device": {**device, "inches": round((device["width"] ** 2 + device["height"] ** 2) ** 0.5 / device["dpi"], 1)},
+        "model": found.public() if (found := find(device["model"])) else None,
         "boards": [{"id": key, **board} for key, board in panel["boards"].items()],
         "shown": panel["shown"],
         "settings": panel["settings"],
@@ -101,7 +104,8 @@ async def get(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[str, Any
         "version": VERSION,
         "reader_app": READER_APP,
         "panels": [describe(hub, panel_id) for panel_id in hub.panels],
-        "waiting": [{"model": one.device["model"]} for one in hub.waiting.values()],
+        "models": [model.public() for model in MODELS.values()],
+        "no_touch": NO_TOUCH,
         "kinds": {key: {**kind.public(), "ask": ASK.get(key, "Choose a device")} for key, kind in KINDS.items() if key != "slot"},
         "groups": GROUPS,
         "tabs": TABS,
@@ -123,7 +127,7 @@ def watch(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: 
     @callback
     def tell(panel_id: str | None) -> None:
         if hub := running(hass):
-            news = {"panels": [describe(hub, one) for one in hub.panels], "waiting": [{"model": one.device["model"]} for one in hub.waiting.values()]}
+            news = {"panels": [describe(hub, one) for one in hub.panels]}
             connection.send_message(websocket_api.event_message(msg["id"], news))
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_CHANGED, tell)
@@ -395,16 +399,12 @@ async def refresh(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[str,
     hub.sessions[msg["panel"]].poke(clear=True)
 
 
-@command("pair", {vol.Required("code"): str, vol.Optional("name", default=""): str})
-async def pair(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[str, Any]) -> Any:
-    """Connect the reader that shows a code."""
-    return describe(hub, await hub.pair(msg["code"], msg["name"]))
+SIDE = vol.All(int, vol.Range(240, 4000))
+SCREEN = vol.Schema({vol.Required("width"): SIDE, vol.Required("height"): SIDE, vol.Required("inches"): vol.All(vol.Coerce(float), vol.Range(3, 40))})
+"""What somebody types about a reader that is not in the list."""
 
 
-SIZES = {"6": (758, 1024, 212), "6hd": (1072, 1448, 300), "6old": (600, 800, 167), "7.8": (1404, 1872, 300), "10.3": (1404, 1872, 227)}
-
-
-@command("package", {vol.Required("host"): str, vol.Optional("name", default=""): str, vol.Optional("size", default="6"): vol.In(SIZES), vol.Optional("panel"): str})
+@command("package", {vol.Required("host"): str, vol.Optional("name", default=""): str, vol.Optional("model"): vol.In(MODELS), vol.Optional("screen"): SCREEN, vol.Optional("panel"): str})
 async def make_package(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[str, Any]) -> Any:
     """Return the ZIP for a new PocketBook, or a new one for a reader that is there. It holds the only copy of the key."""
     if hass.config.api and hass.config.api.use_ssl:
@@ -415,12 +415,19 @@ async def make_package(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict
         raise HubError("The address must be a number such as 192.168.1.10.") from err
     key = secrets.token_hex(32)
     if panel_id := msg.get("panel"):
-        if hub.panel(panel_id)["device"]["kind"] != "pocketbook":
-            raise HubError("This reader uses its browser and needs no app.")
+        hub.panel(panel_id)
         await hub.new_key(panel_id, hashed(key))
     else:
-        width, height, dpi = SIZES[msg["size"]]
-        panel_id = await hub.add(msg["name"], {"kind": "pocketbook", "model": "PocketBook", "app": "", "width": width, "height": height, "dpi": dpi}, hashed(key))
+        if model := MODELS.get(msg.get("model", "")):
+            title, width, height, dpi = model.title, model.width, model.height, float(model.dpi)
+        elif screen := msg.get("screen"):
+            title, width, height = "PocketBook", screen["width"], screen["height"]
+            dpi = round(hypot(width, height) / screen["inches"], 1)
+            if not 60 <= dpi <= 600 or width * height > 6_000_000:
+                raise HubError("These numbers do not make a screen. Look at them again.")
+        else:
+            raise HubError("Choose your reader first.")
+        panel_id = await hub.add(msg["name"], {"kind": "pocketbook", "model": title, "app": "", "width": width, "height": height, "dpi": dpi}, hashed(key))
     data = await hass.async_add_executor_job(package, host, address(hass)["port"], panel_id, key)
     return {"panel": describe(hub, panel_id), "zip": base64.b64encode(data).decode()}
 
@@ -440,7 +447,7 @@ def address(hass: HomeAssistant) -> dict[str, Any]:
         numeric = str(IPv4Address(host))
     except ValueError:
         numeric = hass.config.api.local_ip if hass.config.api else ""
-    return {"page": url + READER_PAGE, "host": numeric, "port": port}
+    return {"host": numeric, "port": port}
 
 
 @callback

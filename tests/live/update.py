@@ -1,13 +1,17 @@
 """The second half of update.sh. A reader hangs on the panel all the time."""
 
+import base64
+import io
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
+import zipfile
 
 FOLDER, NAME = Path(sys.argv[1]), sys.argv[2]
 CODE, TOKEN = FOLDER / "code" / "stillpanel", json.loads((FOLDER / "token").read_text())
@@ -25,7 +29,7 @@ def post(path, data):
     """Ask as a reader does."""
     try:
         with urllib.request.urlopen(urllib.request.Request(TOKEN["url"] + path, json.dumps(data).encode(), {"Content-Type": "application/json"}), timeout=40) as answer:
-            return answer.status, json.loads(answer.read())
+            return answer.status, answer.read()
     except urllib.error.HTTPError as err:
         return err.code, None
 
@@ -83,9 +87,9 @@ def until(version, seconds=100):
     return None, heard
 
 
-status, hello = post("/api/stillpanel/hello", {"kind": "browser", "model": "Test", "width": 758, "height": 1024, "dpi": 212})
-panel = admin({"type": "stillpanel/pair", "code": hello["code"], "name": "Hall"})[0]
-reader = {"panel": panel["id"], "key": hello["key"], "format": "json", "width": 758, "height": 1024}
+made = admin({"type": "stillpanel/package", "name": "Hall", "model": "623", "host": "192.168.1.10"})[0]
+panel, settings = made["panel"], zipfile.ZipFile(io.BytesIO(base64.b64decode(made["zip"]))).read("applications/stillpanel/stillpanel.cfg").decode()
+reader = {"panel": panel["id"], "key": re.search(r"^key = (\w+)$", settings, re.M)[1], "format": "frame", "width": 758, "height": 1024}
 check("a reader is connected", post("/api/stillpanel/page", {**reader, "have": 0})[0] == 200)
 was, first = started(), admin({"type": "stillpanel/version"})[0]["version"]
 

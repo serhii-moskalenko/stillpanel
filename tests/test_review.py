@@ -53,7 +53,7 @@ async def test_a_key_that_ends(hass, entry, client, admin):
     """A touch that waits while the reader is removed or gets another key does nothing; its open question ends at once."""
     calls = async_mock_service(hass, "switch", "turn_on")
     hass.states.async_set("switch.pump", "off")
-    made = await admin("package", name="Hall", host="192.168.1.10")
+    made = await admin("package", name="Hall", model="623", host="192.168.1.10")
     hub, panel_id = entry.runtime_data, made["panel"]["id"]
     session = hub.sessions[panel_id]
     await admin("save", panel=panel_id, rev=0, layout=page_of(card("tile", 0, 2, "switch.pump")))
