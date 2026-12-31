@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- **Templates** take the place of the examples: Hallway, Bedside and Kitchen. The page stands at once as in the picture. An empty dashboard offers them with a large button.
+- Cards that have no device yet are yellow and say what to choose. A tap opens the list of the devices that fit. After the choice the next yellow card is marked, also on the next tab.
+- A yellow bar counts what is connected, and **Next** leads from card to card. A card you do not want is deleted from the same list.
+- When your home has only one weather, calendar, list, thermostat or player, a template connects it by itself.
+- What a yellow card shows is only an example in the editor. The reader never shows it.
+- The page **Readers** has a line at the bottom with links to support Stillpanel, on GitHub Sponsors or Ko-fi.
+
 ## 0.1.0
 
 The first version.

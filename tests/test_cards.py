@@ -108,7 +108,7 @@ def test_windows(reader):
     """Every window lies on the screen, its buttons can be hit, and it can always be closed."""
     screen, state = model.Screen(*READERS[reader]), sample.facts()
     state.things["light.ceiling"].name = LONG
-    layout = sample.filled(sample.EXAMPLES[1]["tabs"])
+    layout = sample.filled(sample.TEMPLATES[1]["tabs"])
     windows = [{"kind": "sure", "title": LONG, "text": LONG, "yes": "Unlock"}, {"kind": "pin", "title": LONG, "typed": "123456789012"}, {"kind": "pin", "title": "x", "typed": "", "note": "Too many tries. Wait a minute."}, {"kind": "note", "title": "This did not work", "text": LONG * 3}, {"kind": "faults", "entities": list(state.things) * 3}]
     calendars = ["calendar.family", "calendar.work"]
     state.things |= {f"calendar.c{i}": facts.Thing(f"calendar.c{i}", LONG, "off", "", "cal", "", {"supported_features": 1}) for i in range(12)}
@@ -127,9 +127,9 @@ def test_windows(reader):
 
 
 def test_pages():
-    """Examples on all readers; ids of places are different on one page; the same page gives the same picture."""
-    for example in sample.EXAMPLES:
-        layout = sample.filled(example["tabs"])
+    """Templates on all readers; ids of places are different on one page; the same page gives the same picture."""
+    for template in sample.TEMPLATES:
+        layout = sample.filled(template["tabs"])
         assert model.clean_layout(layout, {"kind": "pocketbook", "width": 758, "height": 1024, "dpi": 212}, set(icons.CHOICE)) == layout
         for tab in range(len(layout["tabs"])):
             one, two = (page.compose(layout, SCREEN, sample.facts(), page.State(tab)) for _ in range(2))
@@ -140,7 +140,7 @@ def test_pages():
 
 def test_changes():
     """The changed parts of two pictures, laid over the old one, give the new one."""
-    layout = sample.filled(sample.EXAMPLES[0]["tabs"])
+    layout = sample.filled(sample.TEMPLATES[0]["tabs"])
     first, later = sample.facts(), sample.facts(datetime(2026, 12, 30, 19, 51))
     later.things["light.floor"].state = "off"
     old, new = (page.compose(layout, SCREEN, state, page.State()).picture() for state in (first, later))
@@ -227,3 +227,27 @@ def test_the_time_of_an_event_is_whole():
         draw.Canvas.text = text
     assert any("11:45" in words for words, _, _ in seen)
     assert all(long <= wide + 0.1 for words, wide, long in seen if "11:45" in words)
+
+
+def test_stand_in():
+    """In the editor a card without a device shows the made-up home; on a reader it only asks."""
+    facts, asked = sample.facts(), 0
+    for kind in model.KINDS:
+        if kind == "slot":
+            continue
+        bare = {**sample.card(kind, 12, 6), "entities": []}
+        bare["options"] = {key: "" if key in ("area", "goto") else value for key, value in bare["options"].items()}
+        if not cards.needs(bare):
+            continue
+        asked += 1
+        filled = sample.stand_in(bare)
+        assert not cards.needs(filled) and bare["entities"] == [], kind
+        pictures = []
+        for one in (bare, filled):
+            canvas = draw.Canvas(80, 40, 6)
+            cards.draw_card(canvas, one, facts, cards.View(), 6.5)
+            pictures.append(canvas.picture().tobytes())
+        assert pictures[0] != pictures[1], kind
+    assert asked > 10
+    lamp = {**sample.card("light", 12, 3), "entities": []}
+    assert sample.stand_in(lamp, 0)["entities"] != sample.stand_in(lamp, 1)["entities"]

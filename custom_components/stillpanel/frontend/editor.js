@@ -19,6 +19,8 @@ const look = (panel, id) => {
   const b = panel.boards.find((x) => x.id === id) || panel.boards.find((x) => x.id === panel.shown);
   return { ...panel, board: b.id, title: b.name, rev: b.rev, layout: b.layout };
 };
+/* a template connects these by itself when the home has only one; nothing here starts something by surprise */
+const ALONE = ["weather", "agenda", "list", "climate", "media"];
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 
 export class Editor {
@@ -26,10 +28,10 @@ export class Editor {
     this.app = app;
     this.box = app.shadowRoot.querySelector("#editor");
     this.box.innerHTML = `<aside class="pan" id="lib" aria-label="Library"><div class="stick"><span class="seg" id="libseg"></span><input type="search" id="lq" placeholder="Search" aria-label="Search the library"></div><div id="libbody"></div></aside>
-<section id="mid"><div id="top"></div><div id="work"><div id="dev"></div><nav id="tabs" aria-label="Pages"></nav></div><div id="yaml" hidden></div></section>
+<section id="mid"><div id="top"></div><div id="todo" hidden></div><div id="work"><div id="dev"></div><nav id="tabs" aria-label="Pages"></nav></div><div id="yaml" hidden></div></section>
 <aside class="pan" id="side" aria-label="Settings"></aside>`;
     this.panel = null;
-    this.samples = { kinds: {}, examples: [] };
+    this.samples = { kinds: {}, templates: [] };
     this.ent = {};
     this.rooms = [];
     this.libTab = "widgets";
@@ -48,7 +50,7 @@ export class Editor {
   /* ---- which reader, which page */
 
   reset() {
-    Object.assign(this, { doc: null, saved: "", cur: 0, sel: null, pick: null, hist: [], redo: [], pics: {}, drag: null, ghost: null, trial: null, typed: "", fitted: "", whole: false, lost: 0 });
+    Object.assign(this, { doc: null, saved: "", cur: 0, sel: null, pick: null, hist: [], redo: [], pics: {}, drag: null, ghost: null, trial: null, typed: "", fitted: "", whole: false, lost: 0, fresh: null, passed: null });
     this.code.clear();
     this.$("#yaml").innerHTML = "";
   }
@@ -223,6 +225,43 @@ export class Editor {
     if (!k) return false;
     if (x.kind === "page") return !x.options.goto && !x.options.area;
     return k.room ? !x.options.area && !x.entities.length : k.domains.length > 0 && !k.free && !x.entities.length;
+  }
+
+  /* all cards that are made for a device, page by page; i is the number of the page */
+  bindable() {
+    return this.doc.tabs.flatMap((t, i) => (t.code === undefined ? t.cards.filter((x) => x.kind !== "slot" && this.needy({ ...x, entities: [], options: { ...x.options, goto: "", area: "" } })).map((x) => ({ i, x })) : []));
+  }
+
+  unconnected() {
+    return this.bindable().filter((q) => this.needy(q.x));
+  }
+
+  /* opens the list of what fits this card */
+  connect(x) {
+    this.sel = x.id;
+    this.query = "";
+    this.passed = null;
+    const e = x.entities.filter((id) => this.ent[id]);
+    this.pick = x.kind === "page" ? { s: "goto", kind: "page", edit: x.id } : { s: this.kindOf(x).room ? "room" : "device", kind: x.kind, edit: x.id, e };
+  }
+
+  /* a yellow card got its device or was deleted: go on with the next one, on another tab after a moment */
+  advance(after) {
+    const left = this.unconnected();
+    if (!left.length) return this.app.say("Everything is connected. Press Save.");
+    const here = left.filter((q) => q.i === this.cur).map((q) => q.x),
+      at = this.tab.cards.findIndex((x) => x.id === after),
+      { doc, cur } = this;
+    this.sel = (here.find((x) => this.tab.cards.indexOf(x) > at) || here[0])?.id || null;
+    if (this.sel) return;
+    setTimeout(() => {
+      if (this.doc !== doc || this.cur !== cur || this.sel || this.pick || this.drag || this.mode !== "edit") return;
+      const to = this.unconnected()[0];
+      if (!to) return;
+      this.cur = to.i;
+      this.sel = to.x.id;
+      this.draw();
+    }, 1200);
   }
 
   area() {
@@ -602,17 +641,22 @@ export class Editor {
       many = this.app.info.panels.length > 1;
     this.$("#top").innerHTML = `<span class="who">${many ? `<select id="which" aria-label="Reader">${this.app.info.panels.map((p) => `<option value="${esc(p.id)}" ${p.id === this.panel.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>` : `<b>${esc(this.panel.name)}</b>`}<span class="bsel">${btn("boards", `${lab(this.panel.title)}${ic("down", 16)}`, "", `aria-label="Dashboards. Now: ${esc(this.panel.title)}"`)}<small>${dirty ? "Not saved yet" : !on ? "Saved, not shown" : this.panel.online ? "On the reader" : "Saved, not connected"}</small></span></span>
 <span class="seg" role="group" aria-label="Mode">${btn("mode|edit", "Edit", "", `aria-pressed="${this.mode === "edit"}"`)}${btn("mode|code", "Code", "", `aria-pressed="${this.mode === "code"}"`)}${btn("mode|try", "Try it", "", `aria-pressed="${this.mode === "try"}"`)}</span>
-${btn("undo", ic("undo", 20), "ico", `aria-label="Undo" ${this.hist.length && this.mode === "edit" ? "" : "disabled"}`)}${btn("redo", ic("undo", 20, "transform:scaleX(-1)"), "ico", `aria-label="Redo" ${this.redo.length && this.mode === "edit" ? "" : "disabled"}`)}${this.mode === "code" ? "" : btn("examples", "Examples", "sec")}${dirty || on ? btn("save", "Save", "pri", dirty ? "" : "disabled") : btn(`show|${esc(this.panel.board)}`, "Show it", "pri")}`;
+${btn("undo", ic("undo", 20), "ico", `aria-label="Undo" ${this.hist.length && this.mode === "edit" ? "" : "disabled"}`)}${btn("redo", ic("undo", 20, "transform:scaleX(-1)"), "ico", `aria-label="Redo" ${this.redo.length && this.mode === "edit" ? "" : "disabled"}`)}${this.mode === "code" ? "" : btn("templates", "Templates", "sec")}${dirty || on ? btn("save", "Save", "pri", dirty ? "" : "disabled") : btn(`show|${esc(this.panel.board)}`, "Show it", "pri")}`;
+    const all = this.mode === "edit" ? this.bindable().length : 0,
+      left = all && this.unconnected().length;
+    this.$("#todo").hidden = !left;
+    this.$("#todo").innerHTML = left ? `<b role="status">${all - left} of ${all} connected</b><i><u style="width:${(100 * (all - left)) / all}%"></u></i>${btn("next", "Next", "pri")}` : "";
   }
 
   /* the pages as a tree: what belongs to a tab stands under it */
   drawTabs() {
     const { tree: all, loose } = tree(this.doc),
       some = this.doc.tabs.some((t) => t.hidden),
+      open = new Set(this.unconnected().map((q) => q.i)),
       row = ({ tab: t, deep, linked }) => {
         const i = this.doc.tabs.indexOf(t),
           note = t.window ? "Window" : !linked ? "Nothing opens it yet" : "";
-        return `<div class="tr" style="--deep:${Math.min(deep, 4)}">${deep ? '<i class="twig"></i>' : ""}${btn("tab|" + i, ic(t.window ? "layers" : t.icon, 20) + lab(t.name) + (note ? `<small>${note}</small>` : "") + (t.code === undefined ? "" : ic("code", 16)), "tn", `${i === this.cur ? 'aria-current="true"' : ""} ${note ? `aria-label="${esc(t.name)}. ${note}"` : ""}`)}${deep || t.hidden ? "" : btn("newpage|" + esc(t.id), ic("plus", 18), "ico", `aria-label="Add a page to “${esc(t.name)}”" title="Add a page to “${esc(t.name)}”"`)}</div>`;
+        return `<div class="tr" style="--deep:${Math.min(deep, 4)}">${deep ? '<i class="twig"></i>' : ""}${btn("tab|" + i, ic(t.window ? "layers" : t.icon, 20) + lab(t.name) + (note ? `<small>${note}</small>` : "") + (t.code === undefined ? "" : ic("code", 16)) + (open.has(i) ? '<i class="left" title="Some cards need a device"></i>' : ""), "tn", `${i === this.cur ? 'aria-current="true"' : ""} ${note ? `aria-label="${esc(t.name)}. ${note}"` : ""}`)}${deep || t.hidden ? "" : btn("newpage|" + esc(t.id), ic("plus", 18), "ico", `aria-label="Add a page to “${esc(t.name)}”" title="Add a page to “${esc(t.name)}”"`)}</div>`;
       },
       pages = loose.filter((x) => !x.tab.window && !x.linked),
       shared = loose.filter((x) => x.tab.window || x.linked);
@@ -644,6 +688,9 @@ ${btn("undo", ic("undo", 20), "ico", `aria-label="Undo" ${this.hist.length && th
       edit = this.mode === "edit",
       at = (x) => Object.entries(this.css(x)).map(([k, v]) => `${k}:${v}`).join(";"),
       bin = (x) => `<button type="button" class="rm" data-a="rm|${esc(x.id)}" aria-label="Delete “${esc(this.called(x))}”" title="Delete">${ic("trash", 18)}</button>`;
+    const fresh = Date.now() - (this.fresh?.at || 0) < 1400 ? this.fresh.ids : [],
+      mark = (x) => (this.needy(x) ? `<span class="ask"><b>${x.w * a.cw * M < 84 ? ic("plus", 18) : esc(this.kindOf(x).ask)}</b></span>` : fresh.includes(x.id) ? `<span class="ok">${ic("ok", 26)}</span>` : ""),
+      open = new Set(edit ? this.unconnected().map((q) => q.i) : []);
     let inner = "";
     if (edit && this.tab.code !== undefined) {
       inner = '<img class="whole" alt="The page as on the reader" hidden>';
@@ -654,15 +701,15 @@ ${btn("undo", ic("undo", 20), "ico", `aria-label="Undo" ${this.hist.length && th
         inner +=
           x.kind === "slot"
             ? `<div class="it slot" data-id="${esc(x.id)}" style="${at(x)}"><button type="button" class="plus" data-place="${esc(x.id)}" aria-label="Fill this place">${ic("plus", 22)}</button>${bin(x)}</div>`
-            : `<div class="it ${x.kind === "section" ? "secn" : ""} ${this.sel === x.id ? "on" : ""} ${this.drag?.bad && this.drag.id === x.id ? "bad" : ""}" data-id="${esc(x.id)}" data-kind="${x.kind}" style="${at(x)}"><div class="paper" data-of="${esc(x.id)}" ${x.kind === "section" || x.options.widget ? "" : `style="clip-path:inset(${px(0.7)})"`}><img alt="" hidden></div>${bin(x)}${this.sel === x.id ? '<b class="grip" data-grip="1"></b>' : ""}</div>`;
+            : `<div class="it ${x.kind === "section" ? "secn" : ""} ${this.sel === x.id ? "on" : ""} ${this.drag?.bad && this.drag.id === x.id ? "bad" : ""} ${this.needy(x) ? "need" : ""}" data-id="${esc(x.id)}" data-kind="${x.kind}" style="${at(x)}"><div class="paper" data-of="${esc(x.id)}" ${x.kind === "section" || x.options.widget ? "" : `style="clip-path:inset(${px(0.7)})"`}><img alt="" hidden></div>${mark(x)}${bin(x)}${this.sel === x.id ? '<b class="grip" data-grip="1"></b>' : ""}</div>`;
       for (const r of [this.ghost, this.pick?.r]) if (r) inner += `<div class="ghost ${r.bad ? "bad" : ""}" style="${at(r)}"></div>`;
       if (!this.tab.cards.length && !this.pick && !this.drag)
-        inner += `<div class="start"><b>This page is empty</b><span>Tap a square, or drag over several, and choose what goes there. Or begin with places:</span><div>${btn("places|1", "One section")}${btn("places|2", "Two sections")}${btn("places|3", "Clock and sections")}${btn("places|4", "Eight places")}</div>${btn("tocode", "Write it as code")}</div>`;
+        inner += `<div class="start"><b>This page is empty</b>${this.doc.tabs.every((t) => !t.cards.length && t.code === undefined) ? `${btn("templates", "Start with a template", "pri")}<span>Or tap a square and choose a card. Or begin with places:</span>` : "<span>Tap a square, or drag over several, and choose what goes there. Or begin with places:</span>"}<div>${btn("places|1", "One section")}${btn("places|2", "Two sections")}${btn("places|3", "Clock and sections")}${btn("places|4", "Eight places")}</div>${btn("tocode", "Write it as code")}</div>`;
     }
     if (edit) {
       if (this.bar && !(this.tab.full && this.tab.code !== undefined) && !this.tab.window) {
         const pic = this.doc.labels === "icon" ? 7 : 5;
-        inner += `<div class="tb ${this.bar} ${this.doc.code?.menu ? "own" : ""}" style="height:${px(this.app.info.bar + (this.doc.code?.menu ? 1 : 0))}">${this.doc.code?.menu ? '<img alt="">' : ""}${this.doc.tabs.map((t, i) => t.hidden ? "" : `<button type="button" data-tab="${i}" style="border-radius:${px(1.8)}" ${i === this.cur ? 'aria-current="true"' : ""} aria-label="${esc(t.name)}">${this.doc.code?.menu ? "" : this.doc.labels !== "name" ? ic(t.icon, (pic * M).toFixed(1)) : ""}${this.doc.labels !== "icon" && !this.doc.code?.menu ? `<span style="font-size:${px(Math.min(3.2, g.width / this.inBar.length / 4.6))}">${esc(t.name)}</span>` : ""}</button>`).join("")}</div>`;
+        inner += `<div class="tb ${this.bar} ${this.doc.code?.menu ? "own" : ""}" style="height:${px(this.app.info.bar + (this.doc.code?.menu ? 1 : 0))}">${this.doc.code?.menu ? '<img alt="">' : ""}${this.doc.tabs.map((t, i) => t.hidden ? "" : `<button type="button" data-tab="${i}" style="border-radius:${px(1.8)}" ${i === this.cur ? 'aria-current="true"' : ""} aria-label="${esc(t.name)}">${this.doc.code?.menu ? "" : this.doc.labels !== "name" ? ic(t.icon, (pic * M).toFixed(1)) : ""}${this.doc.labels !== "icon" && !this.doc.code?.menu ? `<span style="font-size:${px(Math.min(3.2, g.width / this.inBar.length / 4.6))}">${esc(t.name)}</span>` : ""}${open.has(i) ? '<i class="left"></i>' : ""}</button>`).join("")}</div>`;
       }
     } else if (this.trial) {
       const k = (g.width * M) / this.trial.width;
@@ -869,6 +916,7 @@ ${!t.window && (t.hidden || n > 1) ? field("In the tab bar", seg("inbar", { 1: "
       if (["list", "agenda"].includes(P.kind) && list.length) body += `<p class="mut">Another ${P.kind === "list" ? "list" : "calendar"}? Add its integration in Home Assistant, and it appears here.</p>`;
       body += `<p><a href="/config/integrations/dashboard" data-nav="/config/integrations/dashboard">Open the integrations</a></p>`;
       if (k.many) foot = btn("devices", P.e.length ? `Use ${P.e.length}` : k.free ? "Use none" : "Choose at least one", "pri", P.e.length || k.free ? "" : "disabled");
+      if (P.edit && !P.wants && this.card(P.edit) && this.needy(this.card(P.edit))) foot = btn("unwanted", "Delete this card", "sec red") + foot;
     } else if (P.s === "goto") {
       title = "What does it open?";
       find = "";
@@ -903,10 +951,10 @@ ${!t.window && (t.hidden || n > 1) ? field("In the tab bar", seg("inbar", { 1: "
         .filter(([id, name]) => icons[id] && (name + id).toLowerCase().includes(q))
         .map(([id, name]) => btn("icon|" + id, ic(id, 30) + `<small>${esc(name)}</small>`))
         .join("")}</div>`;
-    } else if (P.s === "examples") {
-      title = "Examples";
+    } else if (P.s === "templates") {
+      title = "Templates";
       find = "";
-      body = `<p class="mut">Only a starting point. Every card asks for your own device, and you can change all of it. An example takes the place of the present pages; Undo brings them back.</p><div class="exs">${this.samples.examples.map((x, i) => `<button type="button" class="ex" data-a="example|${i}"><img alt="" src="${x.image}"><b>${esc(x.name)}</b><small>${esc(x.hint)}</small></button>`).join("")}</div>`;
+      body = `<p class="mut">The page is set up as in the picture. Then tap the yellow cards and choose your own devices. You can change all of it.${this.doc.tabs.some((t) => t.cards.length || t.code !== undefined) ? " A template takes the place of the present pages; Undo brings them back." : ""}</p><div class="exs">${this.samples.templates.map((x, i) => `<button type="button" class="ex" data-a="template|${i}"><img alt="" src="${x.image}"><b>${esc(x.name)}</b><small>${esc(x.hint)}</small></button>`).join("")}</div>`;
     } else if (P.s === "boards") {
       title = `Dashboards of ${this.panel.name}`;
       find = "";
@@ -1010,12 +1058,19 @@ ${!t.window && (t.hidden || n > 1) ? field("In the tab bar", seg("inbar", { 1: "
     if (P.edit) {
       const x = this.card(P.edit);
       if (x) {
+        const was = this.needy(x);
         x.entities = entities;
         Object.assign(x.options, options);
+        if (was && !this.needy(x)) this.connected(x.id);
       }
     } else if (!this.add(kind, P.r, entities, options)) this.hist.pop();
     this.pick = null;
     this.query = "";
+  }
+
+  connected(id) {
+    this.fresh = { ids: [id], at: Date.now() };
+    this.advance(id);
   }
 
   async save(rev = this.panel.rev, without = false) {
@@ -1114,7 +1169,7 @@ ${!t.window && (t.hidden || n > 1) ? field("In the tab bar", seg("inbar", { 1: "
       made = await this.boards({ panel: to, do: "add", name });
     if (!made) return;
     this.app.edit(to, made.board);
-    if (!from) return this.app.say("An empty dashboard. Begin with a square, or take one of the examples.");
+    if (!from) return this.app.say("An empty dashboard. Begin with a square, or take one of the templates.");
     this.doc = from;
     this.repack();
     if (this.lost) this.app.say(`This screen has fewer squares, and ${this.lost} cards found no place. Look it over, then save.`);
@@ -1445,17 +1500,19 @@ ${!t.window && (t.hidden || n > 1) ? field("In the tab bar", seg("inbar", { 1: "
         this.doc.tabs = [...this.inBar, ...this.doc.tabs.filter((q) => q.hidden)];
         this.cur = this.doc.tabs.indexOf(t);
       },
-      target: () => (this.pick = { s: "goto", kind: "page", edit: x.id }),
+      target: () => this.connect(x),
       togo: (what, id) => {
         const P = this.pick,
           own = P.edit && this.card(P.edit),
           to = what === "t" ? { goto: id } : what === "r" ? { area: id } : {};
         if (own) {
+          const was = this.needy(own);
           this.push();
           delete own.options.goto;
           delete own.options.area;
           Object.assign(own.options, to);
           this.pick = null;
+          if (was && what !== "+") this.connected(own.id);
         } else this.finish("page", [], to);
         if (what === "+" && this.chosen?.kind === "page") {
           this.link("+");
@@ -1551,6 +1608,7 @@ ${!t.window && (t.hidden || n > 1) ? field("In the tab bar", seg("inbar", { 1: "
       chooseDev: (id) => this.finish(this.suits(id), [id]),
       again: () => this.openPick(this.pick.r, this.pick.inSection),
       close: () => {
+        this.passed = this.pick?.edit;
         this.pick = null;
         this.query = "";
       },
@@ -1567,9 +1625,20 @@ ${!t.window && (t.hidden || n > 1) ? field("In the tab bar", seg("inbar", { 1: "
         if (own && own.entities.length) delete own.options.area;
       },
       room: (id) => this.finish(this.pick.kind, this.pick.edit && x ? x.entities : [], { area: id }),
-      change: () => {
-        this.query = "";
-        this.pick = this.kindOf(x).room ? { s: "room", kind: x.kind, edit: x.id } : { s: "device", kind: x.kind, edit: x.id, e: x.entities.filter((id) => this.ent[id]) };
+      change: () => this.connect(x),
+      next: () => {
+        const left = this.unconnected(),
+          at = left.findIndex((q) => q.x.id === this.sel),
+          to = at < 0 ? left.find((q) => q.i === this.cur) || left[0] : left[(at + (this.passed === this.sel)) % left.length]; /* one that was closed without a choice is passed over */
+        if (!to) return;
+        this.cur = to.i;
+        this.connect(to.x);
+      },
+      unwanted: () => {
+        const at = this.tab.cards[this.tab.cards.indexOf(x) - 1]?.id;
+        this.pick = null;
+        A.del();
+        if (!this.tab.cards.includes(x)) this.advance(at);
       },
       opt: (key, v) => set(() => (x.options[key] = v)),
       box: (v) =>
@@ -1617,11 +1686,11 @@ ${!t.window && (t.hidden || n > 1) ? field("In the tab bar", seg("inbar", { 1: "
         this.sel = null;
       },
       places: (n) => this.places(+n),
-      examples: () => {
+      templates: () => {
         if (this.mode !== "edit") this.turn("edit");
-        this.pick = { s: "examples" };
+        this.pick = { s: "templates" };
       },
-      example: (i) => this.example(this.samples.examples[i]),
+      template: (i) => this.template(this.samples.templates[i]),
     };
     if (!A[name]) return false;
     A[name](...r);
@@ -1672,7 +1741,7 @@ ${!t.window && (t.hidden || n > 1) ? field("In the tab bar", seg("inbar", { 1: "
     this.sel = null;
   }
 
-  example(x) {
+  template(x) {
     this.push();
     this.pick = null;
     if (this.panel.device.turns) this.doc.position = "up";
@@ -1692,9 +1761,19 @@ ${!t.window && (t.hidden || n > 1) ? field("In the tab bar", seg("inbar", { 1: "
         if (r) this.tab.cards.push({ id: this.id(), kind: c.kind, ...r, entities: [], options: { ...(Object.keys(k.looks)[0] ? { look: Object.keys(k.looks)[0] } : {}), ...c.options } });
       }
     }
+    const done = {};
+    for (const { x: c } of this.unconnected()) {
+      const k = this.kindOf(c),
+        fit = ALONE.includes(c.kind) ? Object.values(this.ent).filter((e) => k.domains.includes(e.id.split(".")[0])) : [];
+      if (fit.length !== 1) continue;
+      c.entities = [fit[0].id];
+      (done[k.name] ??= []).push(c.id);
+    }
+    const names = Object.keys(done);
+    this.fresh = { ids: Object.values(done).flat(), at: Date.now() };
     this.cur = 0;
-    this.sel = null;
-    this.app.say("Tap a card and choose your device for it.");
+    this.sel = this.unconnected().find((q) => q.i === 0)?.x.id || null;
+    this.app.say(names.length ? `Connected by itself, because your home has only one: ${names.join(", ")}.` : "Tap a yellow card and choose your device for it.");
   }
 
   /* ---- pointer: mark squares, move, resize, drag from the library */
@@ -1845,6 +1924,11 @@ ${!t.window && (t.hidden || n > 1) ? field("In the tab bar", seg("inbar", { 1: "
       else if (!d.go && still) this.sel = this.tab.cards.find((s) => s.kind === "section" && inside({ ...c, w: 1, h: 1 }, s))?.id || null;
     }
     if (d.t === "tap" && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 12) this.sel = d.id;
+    if (["tap", "move"].includes(d.t) && !d.go && this.card(d.id) && this.needy(this.card(d.id)) && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 12) this.connect(this.card(d.id));
+    if (this.pick && d.touch) {
+      this.swallow = true; /* the click of this tap would fall on the list that has just opened */
+      setTimeout(() => (this.swallow = false), 300);
+    }
     if (d.t === "move") {
       this.sel = d.id;
       const places = (cards) => cards.map((q) => [q.id, q.x, q.y].join()).join(" ");

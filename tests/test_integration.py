@@ -346,8 +346,12 @@ async def test_editor(hass, entry, client, admin, hass_ws_client, hass_read_only
     layout = page_of(card("light", 0, 3, "light.hall", look="levels"), card("text", 4, 2, text="Hello"), card("agenda", 7, 4), tabs=2)
     pictures = await admin("draw", panel=panel["id"], layout=layout, tab=0)
     assert set(pictures) == {"light0", "text4", "agenda7"} and all(p.startswith("data:image/png;base64,") for p in pictures.values())
+    bare = page_of(card("light", 0, 3, look="levels"))
+    bare["tabs"][0]["cards"][0]["entities"] = []
+    example, trial = (await admin("draw", panel=panel["id"], layout=bare, tab=0))["light0"], await admin("try", panel=panel["id"], layout=bare, tab=0)
+    assert example != pictures["light0"] and not any(area[6] for area in trial["areas"]), "an example is only a picture: nothing on it can be pressed"
     samples = await admin("samples")
-    assert len(samples["kinds"]) == 26 and len(samples["examples"]) == 3
+    assert len(samples["kinds"]) == 26 and len(samples["templates"]) == 3
     with pytest.raises(RuntimeError, match="does not fit"):
         await admin("draw", panel=panel["id"], layout=page_of(card("text", 40, 2, text="x")), tab=0)
     trial = await admin("try", panel=panel["id"], layout=layout, tab=0)

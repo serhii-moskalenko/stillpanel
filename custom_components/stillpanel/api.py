@@ -19,7 +19,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from . import draw, sample
-from .cards import View, draw_card
+from .cards import ASK, View, draw_card, needs
 from .code import CodeError, check, check_all
 from .const import READER_APP, READER_PAGE, VERSION
 from .facts import Facts
@@ -102,7 +102,7 @@ async def get(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[str, Any
         "reader_app": READER_APP,
         "panels": [describe(hub, panel_id) for panel_id in hub.panels],
         "waiting": [{"model": one.device["model"]} for one in hub.waiting.values()],
-        "kinds": {key: kind.public() for key, kind in KINDS.items() if key != "slot"},
+        "kinds": {key: {**kind.public(), "ask": ASK.get(key, "Choose a device")} for key, kind in KINDS.items() if key != "slot"},
         "groups": GROUPS,
         "tabs": TABS,
         "pages": PAGES,
@@ -153,7 +153,7 @@ async def entities(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[str
 
 @command("samples")
 async def samples(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[str, Any]) -> Any:
-    """Return a small picture of every kind of card, and the examples of whole pages."""
+    """Return a small picture of every kind of card, and the templates of whole pages."""
     sizes = {"clock": (40, 16), "date": (24, 22), "agenda": (54, 22), "weather": (46, 16), "list": (54, 34), "graph": (54, 26), "section": (54, 18), "media": (54, 21), "room": (62, 18), "light": (54, 21), "climate": (54, 16), "cover": (54, 21), "vacuum": (54, 21), "sensor": (38, 18), "action": (36, 16), "line": (46, 8), "page": (30, 24), "back": (54, 14), "bars": (54, 34), "log": (54, 34), "screen": (74, 62)}
 
     def work() -> dict[str, Any]:
@@ -171,8 +171,8 @@ async def samples(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[str,
                     canvas.text(12, 0, width - 14, height, "Your own", 4, bold=True)
                 out[kind] = picture(canvas.picture())
             screen = Screen(758, 1024, 212)
-            shown = [{**one, "image": picture(compose(sample.filled(one["tabs"]), screen, facts, State()).picture().reduce(3))} for one in sample.EXAMPLES]
-        return {"kinds": out, "examples": shown}
+            shown = [{**one, "image": picture(compose(sample.filled(one["tabs"]), screen, facts, State()).picture().reduce(3))} for one in sample.TEMPLATES]
+        return {"kinds": out, "templates": shown}
 
     return await hass.async_add_executor_job(work)
 
@@ -221,7 +221,7 @@ async def guide(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[str, A
 
 @command("draw", {vol.Required("panel"): str, vol.Required("layout"): dict, vol.Required("tab"): int, vol.Optional("whole", default=False): bool})
 async def draw_cards(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[str, Any]) -> Any:
-    """Return a picture of every card of a tab that is being edited, or of the whole page."""
+    """Return a picture of every card of a tab that is being edited, or of the whole page. A card without a device shows the made-up home: only here, never on a reader."""
     panel = hub.panel(msg["panel"])
     layout = clean_layout(msg["layout"], panel["device"], set(CHOICE))
     screen = screen_for(panel["device"], layout["position"])
@@ -261,11 +261,15 @@ async def draw_cards(hass: HomeAssistant, hub: Hub, connection: Any, msg: dict[s
                 if "menu" in looker.state.sheets:
                     high_ = round((BAR + 1) * screen.scale)
                     out["bar"] = picture(whole.crop((0, 0, whole.width, high_) if bar_of(layout) == "top" else (0, whole.height - high_, whole.width, whole.height)))
+            made_up, lamps = sample.facts(), 0
+            in_time(layout, made_up)
             for card in cards:
                 if card["kind"] == "code" or msg["whole"]:
                     continue
                 canvas = draw.Canvas(card["w"] * wide, card["h"] * high, screen.scale)
-                draw_card(canvas, card, facts, view, high)
+                bare = bool(needs(card))
+                draw_card(canvas, sample.stand_in(card, lamps) if bare else card, made_up if bare else facts, view, high)
+                lamps += card["kind"] == "light"
                 out[card["id"]] = picture(canvas.picture())
         return out
 

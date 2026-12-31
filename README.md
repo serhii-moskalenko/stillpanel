@@ -4,7 +4,8 @@ Turn an old e-ink reader into a wall panel for Home Assistant. You make its page
 
 ![The editor and the reader](docs/images/editor.png)
 
-- **Your own page.** Start with an empty page of squares. Tap a square or drag over several, choose a card, choose the device it belongs to, press Save. Drag a card where you want it: the others make room, to the right or, where the row is full, down. A tapped card shows a button that deletes it, and Undo brings it back.
+- **Start with a template.** Choose a page that is ready, tap the yellow cards and choose your devices. **Next** leads you from one to the next.
+- **Your own page.** Or start with an empty page of squares. Tap a square or drag over several, choose a card, choose the device it belongs to, press Save. Drag a card where you want it: the others make room, to the right or, where the row is full, down. A tapped card shows a button that deletes it, and Undo brings it back.
 - **What you see is what the reader shows.** Home Assistant draws every card for both, so they cannot differ.
 - **Calm.** Only the part that changed is redrawn. The screen does not flash all day.
 - **Safe on a wall.** The reader gets no access to Home Assistant. It holds a key that opens its own page and nothing else, and only in your home network.
@@ -121,7 +122,7 @@ Report a fault or an idea in **Issues**, ask questions in **Discussions**. Pull 
 
 ## Support
 
-Stillpanel is free. If it is useful to you, you can support its development on [GitHub Sponsors](https://github.com/sponsors/serhii-moskalenko), once or every month.
+Stillpanel is free. If it is useful to you, you can support its development on [GitHub Sponsors](https://github.com/sponsors/serhii-moskalenko) or, without a GitHub account, on [Ko-fi](https://ko-fi.com/stillpanel).
 
 ## Licence
 

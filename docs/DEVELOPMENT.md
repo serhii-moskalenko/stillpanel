@@ -9,7 +9,7 @@ You need Docker. For the tests in a browser also Node with Playwright and Chrome
 | The integration inside Home Assistant | `sh tests/integration.sh` |
 | Pictures of all cards to look at | `python3 tests/gallery.py /tmp/gallery` (needs Pillow) |
 | App for PocketBook: build and tests | `sh reader/pocketbook/build.sh` |
-| The whole way in a real Home Assistant | `sh tests/live/start.sh /tmp/live && node tests/live/editor.cjs /tmp/live && node tests/live/pocketbook.cjs /tmp/live` and, on another fresh one, `boards.cjs`, `work.cjs`, `pages.cjs`, `move.cjs` and `code.cjs` |
+| The whole way in a real Home Assistant | `sh tests/live/start.sh /tmp/live && node tests/live/editor.cjs /tmp/live && node tests/live/pocketbook.cjs /tmp/live` and, on another fresh one, `templates.cjs`, `boards.cjs`, `work.cjs`, `pages.cjs`, `move.cjs` and `code.cjs` |
 | An update of a running Home Assistant without a restart | `sh tests/live/update.sh /tmp/update` |
 | How cards make room for each other | `node tests/flow.mjs` |
 
@@ -33,6 +33,8 @@ You need Docker. For the tests in a browser also Node with Playwright and Chrome
 | `frontend/` | The editor (`editor.js`), its code (`code.js`), how cards make room (`flow.js`), the tree of pages (`tree.js`), a dashboard as a file (`files.js`), the readers (`setup.js`), the page for browsers (`reader.html`) |
 
 A new card needs an entry in `KINDS` in `model.py`, a function in `cards.py` or `views.py`, sample data in `sample.py`, and an entry in the library of `editor.js`. The tests then try it in every size.
+
+A new template is one more entry in `TEMPLATES` in `sample.py`, on 12 by 16 squares. The editor shows it by itself.
 
 The app for PocketBook is built against the system library of the reader. `build.sh` downloads that library; it belongs to PocketBook and is not part of this repository.
 
